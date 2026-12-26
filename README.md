@@ -6,8 +6,11 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE" alt="License">
-    <img src="https://img.shields.io/badge/license-GPLv3-blue" />
+  <a href="https://github.com/vurglepuddle/StableNutri/actions/workflows/stable.yml">
+    <img src="https://github.com/vurglepuddle/StableNutri/actions/workflows/stable.yml/badge.svg?branch=stable" alt="Stable checks" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/license-GPLv3-blue" alt="GPLv3 licence" />
   </a>
   <img src="https://img.shields.io/badge/Flutter-3.44.8-02569B?logo=flutter&logoColor=white" alt="Flutter 3.44.8" />
   <img src="https://img.shields.io/badge/platforms-iOS%20%7C%20Android-lightgrey" alt="Platforms" />
@@ -16,27 +19,21 @@
 
 ## What Stable is
 
-Stable is a quiet nutrition tracker.
+Stable is a quiet nutrition tracker for Android and iOS. Log food, water, activities and body measurements without an account. Your diary stays on your device.
 
-It logs food, activities, water and body measurements, shows you where the day landed, and sends no analytics or telemetry anywhere. No account, no crash reporting, no streaks nagging you back into the app.
+Set a **calorie range**, choose a line or circle to display it, and arrange Today around the things you track. The diary keeps a record of what you logged, even on days outside your range.
 
-Calories are shown as a **range**. Feedback stays neutral by design. Going over the range is just another kind of day, not a failure state.
+Stable is built with Flutter and began as a fork of [OpenNutriTracker](https://github.com/simonoppowa/OpenNutriTracker).
 
-Stable is built with Flutter for Android and iOS. It started as a fork of [OpenNutriTracker](https://github.com/simonoppowa/OpenNutriTracker), but has since been reworked into its own app.
-
-> **Status:** Active development. Stable is not currently published to an app store, so expect rough edges if you build it from source.
+> **Moving to another phone or APK?** [Save a full backup with photos](#back-up-or-move-stable) before changing installations. Stable is in active development and currently distributed outside app stores.
 
 ## Privacy
 
-Privacy is part of the design.
-
-* **No telemetry.** No analytics, crash reporting, usage tracking or account system. Sentry and its related code have been removed entirely.
+* **No telemetry.** Stable sends no analytics, usage reports or crash reports.
 * **Barcode scanning stays on-device.** Stable uses [`flutter_zxing`](https://pub.dev/packages/flutter_zxing), backed by zxing-cpp. It does not depend on Google ML Kit or Play Services for scanning.
-* **Local data is encrypted.** The Hive database uses AES encryption, with its key stored through `flutter_secure_storage`.
-* **Network requests are deliberate.** Stable contacts food databases when you search for or scan a product that is not already cached locally.
-* **Scanned products are cached.** Once a barcode is known locally, scanning it again does not require another lookup.
-* **Exports are explicit.** Nothing leaves the app unless you ask it to. Body measurements are deliberately excluded from exports.
-* **Delete means delete.** `Settings → Delete all my data` removes local ALL Stable data from the device.
+* **Encrypted database.** Stable keeps its Hive database on the device and stores the encryption key through `flutter_secure_storage`.
+* **Food lookup.** Online searches can send your query or barcode and language preferences to enabled food sources. Remote product images may also load over the network. Saved foods remain available offline.
+* **Private exports.** A full backup can contain body measurements, cycle history and photos from every profile. The ZIP is **unencrypted**. Manage any copies you save outside the app separately.
 
 ## Features
 
@@ -45,27 +42,27 @@ Privacy is part of the design.
 * **Food diary** with Breakfast, Lunch, Dinner and Snack.
 * Configurable meal splits, including Standard, OMAD, Five-small, Mediterranean, Two-meal and custom.
 * Drag foods between meals and sort entries by time or macro contribution.
-* **Quick add** for foods where you only need a name, calories and optional macros.
+* **Quick Add** accepts kcal or kJ alongside optional macros. The food detail screen previews your daily total before you log a portion.
 * **Custom foods, meals and recipes**, including barcode scanning inside the recipe builder.
+* **Library** with favourites, rescue meals and local corrections to scanned foods. Edit one diary entry without changing the saved food.
 * **Activities** from a categorised MET catalogue or custom calorie templates.
 * **Water tracking** with exact volume adjustments.
 * Optional **fasting timer**, with no streaks or targets.
+* **Android widget** for quick logging from the home screen.
+* Optional read-only **Health Connect** step imports on Android. Steps do not add calories to your budget.
 
 ### Scan food
 
-Stable supports:
-
-* EAN and UPC barcodes
-* GS1 DataMatrix
-* Manual barcode entry
+Scan EAN and UPC barcodes, GS1 DataMatrix and supported GS1 Digital Link QR codes, or enter a barcode manually.
 
 If a barcode is unknown, you can either create a new food for it or connect it to an item you already have. The association is saved locally for next time.
 
 ### See what is happening
 
-* **Today** view with calorie range, macros, water, fasting and meals.
-* **Trends** for weight, measurements, water and intake.
-* **Diary / Archive** for browsing previous days.
+* **Today** shows your calorie range, macros, water, fasting and meals. Swipe between diary days.
+* **Trends** charts weight, measurements, water and intake. The food streak counts consecutive days with at least one food entry, including imported history. Yesterday’s run stays visible until you log today or the diary day ends. Calorie targets and chart filters have no effect on it.
+* **Diary** lets you browse previous days and correct entries.
+* **Cycle** is optional. Turn on **Track cycles** under **You → Settings → Display**. Use **Stop today** or **Choose last day** on the Cycle tab. With reminders enabled, Stable asks about the end on the last day of your usual duration. A No answer extends the estimate by one day. An unanswered estimate ends without adding confirmed days.
 * **Micronutrients** for day and week views, with configurable goals and visibility.
 * **Weight and body measurements** with optional target lines and calorie tapering.
 * **Sources & References** for the calculations used by the app.
@@ -81,28 +78,28 @@ Tracked micronutrients currently include fibre, sodium, saturated fat, sugar, ca
 * Sixteen accent presets plus custom hex colours.
 * kcal or kJ.
 * Metric or imperial units.
-* Configurable start-of-day hour.
+* Configurable start of the diary day, down to the minute.
+* **You → Settings → Display → Arrange Today** to reorder sections by dragging or using the arrows.
 * Optional daily reminder.
-* Biryani throughout, because obviously.
 
-Stable currently supports nine languages:
+Stable is available in English, Czech, German, Italian, Polish, Russian, Slovak, Turkish, Ukrainian and Simplified Chinese.
 
-English, German, Czech, Italian, Polish, Slovak, Turkish, Ukrainian and Chinese.
+## Back up or move Stable
 
-### Import and export
+1. In the current installation, open **You → Settings → Data → Export / Import App Data → Full backup**.
+2. Choose **Save full backup**. Keep `stable-full-backup.zip` somewhere private outside the app. Check for a missing-photo warning.
+3. On the destination, open **Full backup → Restore full backup**, select the ZIP and review the confirmation. Restore replaces the visible data on the destination. Close and reopen Stable when prompted.
+4. Check each profile, an older diary day, Library items and photos before removing the old installation. Re-enable reminders and automatic step imports if desired.
 
-Stable can export tracked data as a zip containing:
+The full ZIP contains every profile, settings, goals, diary entries, weight and measurements, shared Library, water, fasting, step and Cycle history, and local profile, food and recipe photos. It also includes photos attached only to diary entries. Remote product images stay as links.
 
-* **JSON**, the canonical re-importable format
-* **CSV**, for spreadsheets and other tools
+**Changing Android signing keys?** Keep the original app installed while you verify a restore in a separate installation. See the [Android transfer guide](docs/export-format.md#moving-between-android-builds) for the difference between an update and a migration.
 
-See [`docs/export-format.md`](docs/export-format.md) for the format.
+### Other ways to import and share
 
-You can also:
-
-* Import Stable exports again.
+* Choose [legacy JSON or CSV](docs/export-format.md#legacy-selective-json--csv) for selective transfers or spreadsheets. CSV omits photos.
 * Paste JSON for ad-hoc meal imports.
-* Share individual meals and activities as QR codes.
+* Share individual meals, recipes and activities as QR codes.
 * Import a Lifesum export archive.
 
 The Lifesum importer shows a preview before writing anything, preserves days already tracked in Stable, and journals the import so it can be rolled back. Lifesum does not export actual water events, so estimated water data is clearly marked as estimated.
@@ -115,7 +112,7 @@ The Lifesum importer shows a preview before writing anything, preserves days alr
 | Supabase reference backend                          | Multi-source backend for [USDA FoodData Central](https://fdc.nal.usda.gov/) and [Bundeslebensmittelschlüssel](https://www.blsdb.de) 4.0. Requires your own Supabase project. |
 | USDA FoodData Central direct                        | Requires `FDC_API_KEY`. Not currently exposed in the UI.                                                                                                                     |
 
-You can choose which sources Stable searches under **Settings → Food databases**.
+You can choose which sources Stable searches under **You → Settings → Data → Food databases**.
 
 No shared backend credentials are included in this repository. Open Food Facts and barcode scanning work out of the box. Supabase-backed sources remain disabled until you configure your own project.
 
@@ -123,24 +120,20 @@ The reference backend is based on [OpenNutriTracker-Backend](https://github.com/
 
 ## Building from source
 
-Stable currently targets **Flutter 3.44.8**, pinned in `.fvmrc`.
-
-Using another Flutter version may resolve different package versions, so using the pinned SDK is recommended.
-
-> The current Stable work lives on the `feature/lifesum-import` branch. `main` still tracks upstream OpenNutriTracker.
+Use the default `stable` branch and **Flutter 3.44.8**, pinned in [`.fvmrc`](.fvmrc). For a fresh Android checkout, run the following commands.
 
 ```sh
 git clone https://github.com/vurglepuddle/StableNutri.git
 cd StableNutri
 
 cp .env.example .env
-just install
-just build
-
-flutter run
+flutter pub get --enforce-lockfile
+flutter gen-l10n
+dart run build_runner build
+flutter run --flavor develop
 ```
 
-`.env.example` contains placeholders for code generation. Fill in only the services you want to use:
+`.env.example` provides placeholders for code generation. Configure only the services you use.
 
 ```text
 FDC_API_KEY
@@ -148,39 +141,19 @@ SUPABASE_PROJECT_URL
 SUPABASE_PROJECT_ANON_KEY
 ```
 
-After changing `.env`, run:
+After changing `.env`, regenerate the ignored `env.g.dart` file.
 
 ```sh
-just build
+dart run build_runner build
 ```
 
-The generated `env.g.dart` is intentionally gitignored.
+For an optimised Android build, run `just apk` or `flutter build apk --release --flavor develop`. The APK is written to `build/app/outputs/flutter-apk/app-develop-release.apk`. Without `android/key.properties`, this build uses the local Android debug key. Back up your data before changing machines or keys.
 
-Common development commands:
+## Checks and contributions
 
-```sh
-just format   # dart format
-just test     # full test suite
-just ci       # install, format check, intl check, build, analyze and test
-```
+[Stable checks](https://github.com/vurglepuddle/StableNutri/actions/workflows/stable.yml) runs on GitHub for working branches, pushes to `stable` and pull requests targeting `stable`. It checks generated code, translations, formatting, static analysis, unit and widget tests, and an Android debug build with placeholder credentials.
 
-Environment setup for Android, emulators and IDEs is covered in [GettingStarted.md](GettingStarted.md).
-
-Architecture and development notes live in [CLAUDE.md](CLAUDE.md).
-
-## Contributing
-
-Issues and pull requests are welcome.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) before changing localisation files. The generated localisation files under `lib/generated/` are maintained manually, so do not run the intl generator over them.
-
-Code uses Dart's default **80-column** formatting.
-
-Before submitting changes:
-
-```sh
-just ci
-```
+See [Windows and Android setup](GettingStarted.md), [contributing and translations](CONTRIBUTING.md) and the [architecture notes](CLAUDE.md). Issues and pull requests are welcome.
 
 ## Disclaimer
 

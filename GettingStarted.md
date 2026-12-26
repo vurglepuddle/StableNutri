@@ -24,48 +24,37 @@ Use paths for SDKs without spaces and special characters.
 
 5. Close Android Studio.
 
-### Setup Flutter SDK
+### Set up Stable in VS Code
 
-This project uses [FVM](https://fvm.app/) to pin the Flutter version. FVM reads `.fvmrc` in the repo root and installs the correct SDK automatically.
+Install [FVM](https://fvm.app/) and the Flutter extension for VS Code.
+Clone Stable and open the repository folder in VS Code. Run the following
+commands in PowerShell for a fresh checkout.
 
-1. Install FVM by following the instructions at [fvm.app/documentation/getting-started/installation](https://fvm.app/documentation/getting-started/installation).
-
-2. In the cloned repository folder, run:
-
-```sh
+```powershell
+git clone https://github.com/vurglepuddle/StableNutri.git
+Set-Location StableNutri
 fvm install
+if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
+fvm flutter pub get --enforce-lockfile
+fvm flutter gen-l10n
+fvm dart run build_runner build
 ```
 
-This downloads the pinned Flutter version (defined in `.fvmrc`) and creates a `.fvm/flutter_sdk` symlink in the project folder. VS Code picks this up automatically via the `dart.flutterSdkPath` setting in `.vscode/settings.json`.
+FVM uses the version in `.fvmrc`. If needed, point VS Code at the resulting
+`.fvm/flutter_sdk` directory. The environment template has placeholders for
+optional food services. See [Supabase setup](docs/supabase-self-hosting.md).
+Keep `.env` private and rerun code generation after changing it.
 
-### Setup the Workspace in Visual Studio Code (VSC)
+### Run the Android app
 
-1. Create a new folder, open the folder in VSC.
+Start an emulator in Android Studio’s Device Manager. From the project folder,
+check the device list and run the develop flavour.
 
-2. Configure the Android SDK path for Flutter:
+```powershell
+fvm flutter devices
+fvm flutter run --flavor develop
+```
 
-`flutter config --android-sdk "e:\path\to\androidSDK"`
-
-3.⁠ ⁠Clone the repository with git in a VSC terminal (make sure the active folder in the terminal is your created folder from step 1):
-
-`git clone https://github.com/simonoppowa/OpenNutriTracker.git .`
-
-4.⁠ ⁠Create your local environment file from the template:
-
-`cp .env.example .env`
-
-`.env` is gitignored. Edit it to fill in real values (or leave the placeholders for a debug build that doesn't need the live backend — see `docs/supabase-self-hosting.md` for pointing the app at your own Supabase food database).
-
-5.⁠ ⁠Get Dependencies.
-
-`flutter pub get`
-
-6.⁠ ⁠Run Build Runner to generate Files.
-
-`dart run build_runner build`
-
-At the best revert all the visible generated files now, only env.g.dart is needed, it is not checked in because it is in .gitignore.
-
-7.⁠ ⁠Restart VSC, VSC detects now that this is a flutter project. On the Bottom Right "No Device" ist displayed, click on it, then select "Start Medium Phone" on the command Palette on the top. Wait for the phone to boot up.
-
-8. Press F5 to start a debug session (may take a while on the first time). Keep the virtual phone running all the time, just start and stop Debugging.
+Use an emulator or separate test device for development if you already have
+a daily installation. Before switching APKs or signing keys, read the
+[Android transfer guide](docs/export-format.md#moving-between-android-builds).

@@ -2,11 +2,44 @@
 
 ## Full backup (version 1)
 
-For a complete transfer, open Settings > Export / Import App Data > Full backup.
-Save the ZIP, copy it to the destination device, then choose Restore full backup
-there. Review the replacement confirmation and restart Stable. Check each
-profile, its diary and photos before removing the old app. The on-device file
-picker and restart flow still need physical-device acceptance.
+Open **You → Settings → Data → Export / Import App Data → Full backup**.
+Choose **Save full backup** to create `stable-full-backup.zip`.
+Save it outside the app and check any warning about missing photos.
+Keep this ZIP private. It contains unencrypted data from every profile.
+
+On the destination, choose **Restore full backup** on the same screen.
+Stable validates the archive before asking you to confirm. You can cancel at
+that point without changing anything. Confirm only when you want the backup
+to replace the visible data. Close and reopen Stable when prompted.
+
+### Moving between Android builds
+
+**Updating in place.** For a normal sideloaded update, keep the application
+ID and signing key the same and use an equal or higher version code. Android
+retains app data during an in-place update. A normal update needs no restore.
+See [Android's update requirements](https://developer.android.com/google/play/app-updates).
+
+**Changing the signing key or application ID.** The `develop` release build
+uses the local debug key if `android/key.properties` is absent. A different
+machine may use a different key. An unrelated signing key cannot directly
+replace the installed app under the same ID. If Android rejects the update,
+keep the original installation and its data.
+
+1. Save a fresh full backup. Keep a second private copy off the phone if
+   possible. Make sure any reported missing photos are accounted for.
+2. Use a second device or a destination build with a different application ID
+   so the original installation remains available. Back up any existing
+   destination data first. Selecting another profile in the same installation
+   does **not** isolate a full restore.
+3. Restore the ZIP on the destination and reopen Stable. Check every profile,
+   older and recent diary entries, Library items, photos and settings. Check
+   reminder and step permissions before enabling those features again.
+4. Retain the original installation until the checks pass. If you continued
+   logging during the trial, repeat the transfer with a fresh backup before
+   switching. Full restore replaces the destination data. Changes on two
+   devices cannot be merged by restoring a ZIP.
+
+### Contents and validation
 
 This is a separate format from the legacy selective imports below. Its manifest
 is `stable_backup.json`, with `format: "stable-full-backup"`, `version: 1`,
@@ -26,9 +59,9 @@ The bundle includes:
 - Referenced local meal, recipe and profile images, including snapshot-only
   photos. Already-missing source photos are listed and reported to the user.
 
-The ZIP is **unencrypted**; the screen says so. Keep it private. Encryption keys,
-OS permissions, scheduled OS notifications and disposable remote search caches
-are not exported. Remote product-image URLs remain URLs, not downloaded photos.
+The ZIP excludes encryption keys, OS permissions, scheduled OS notifications
+and disposable remote search caches. Remote product images remain URLs and
+may need a network connection to display.
 
 Import checks the format/version, complete store set, keys, profiles, records,
 attachment names, checksums and sizes before staging. Compressed and expanded
@@ -56,18 +89,15 @@ unsafe paths, damaged checksums and incomplete bundles using synthetic data.
 
 ## Legacy selective JSON / CSV
 
-The remainder describes the legacy selective export that **Settings →
-Export / Import App Data → Export** produces. It exists for the same reason
-issue #40 asked for it: people who want to keep their nutrition history in a
-plaintext format they can sync via Syncthing, open in a spreadsheet, or feed
-into other tooling deserve a stable schema they can read against. Issue #132
-asked specifically for CSV export so the import / export round trip would be
-symmetric, and that lives alongside the JSON in the same bundle.
+Choose **Legacy JSON / CSV** in **Export / Import App Data** to exchange
+selected datasets. Each export produces a ZIP for the chosen format. Select
+the same format before importing. Use **Full backup** for an installation
+transfer, including all profiles, preferences and history.
 
 ## Zip layout
 
-The export is a single `.zip` file (default filename
-`opennutritracker-export.zip`). It contains:
+The default filename is `stable-export.zip`. The table lists the files for
+each format. Save each ZIP under a distinct name if you want both.
 
 | File                  | Format | Notes                                                              |
 | --------------------- | ------ | ------------------------------------------------------------------ |
@@ -81,10 +111,11 @@ The export is a single `.zip` file (default filename
 | `weight_log.json`     | JSON   | Daily weight readings. No CSV counterpart.                         |
 | `body_measurements.json` | JSON | Daily optional waist/hips/chest/arm/thigh/body-fat snapshots.      |
 | `saved_meals.json`     | JSON   | Saved foods/custom meals plus Favorite and Rescue Library labels.  |
+| `custom_activity_templates.json` | JSON | Saved activity templates. |
 | `daily_steps.json`     | JSON   | Daily Health Connect step snapshots; optional in older backups.    |
 | `daily_steps.csv`      | CSV    | Step totals for spreadsheets; emitted with CSV exports.            |
 
-**Photos travel with the JSON bundle only.** User-attached photos are added
+**Of the two legacy formats, only JSON includes photos.** User-attached photos are added
 under `recipe_images/` and `meal_images/`, gathered from three places:
 recipes, saved custom meals, and **the diary entries themselves**. That third
 source is not redundant — a custom meal logged with *Save for next time* off
@@ -99,10 +130,9 @@ User profile (height, weight, birthday, PAL, goal) is **not**
 included in the legacy format — see `core/data/data_source/user_data_source.dart` for the box that
 stores it.
 
-The user can re-import the same zip via **Settings → Import**. The importer
-reads the JSON files and ignores the CSV companions. The CSV files exist so a
-spreadsheet, a Syncthing-style backup, or external tooling can read the same
-data without going through Hive.
+The legacy CSV importer reads activities, food entries and tracked days.
+Import into the intended profile. Repeated selective imports can add duplicate
+entries.
 
 ## JSON schema
 
@@ -354,18 +384,11 @@ the resulting CSV yields structurally equal DBOs (modulo
 empty-string-vs-null normalisation on nullable fields). The unit test
 `test/unit_test/csv_data_exporter_test.dart` pins this behaviour.
 
-The in-app **Import** action still reads the JSON files only, so external
-tooling that wants to write data back into the app must produce the JSON
-shape above. Future work could surface a "Import CSV (intakes /
-activities / tracked days)" entry point if there's demand — for now the
-CSV is read-only from the app's perspective and read-write from your
-spreadsheet's perspective.
+The in-app CSV importer expects `user_activity.csv`, `user_intake.csv` and
+`user_tracked_day.csv` together. The step CSV is for analysis only.
 
-## Syncthing-friendly notes
+## Storing copies
 
-The export is deliberately plain UTF-8 inside a normal zip — no binary
-encoding, no app-specific framing — so it is safe to leave a copy in a
-Syncthing folder and let the same bundle move between devices. The JSON
-files re-import losslessly; the CSV files are stable across versions
-(columns can be added at the end, never reordered or removed without a
-schema bump).
+Exports contain private data in ordinary ZIP files. If you use a sync tool,
+check which devices and accounts can read the destination folder. Deleting
+the app does not remove copies you saved elsewhere.

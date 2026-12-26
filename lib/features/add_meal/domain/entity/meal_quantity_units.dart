@@ -30,6 +30,31 @@ class MealQuantityUnits {
     return 'g/ml';
   }
 
+  /// The quantity used for both the nutrition calculation and storage.
+  double? toBase(String unit, String amount) {
+    final quantity = double.tryParse(amount.replaceAll(',', '.'));
+    if (quantity == null || !quantity.isFinite || quantity <= 0) return null;
+    final converted = ComputeRecipeNutritionUseCase().convertAmountToGrams(
+      amount: quantity,
+      unit: canonical(unit),
+      servingQuantityG: meal.scalableServingQuantity,
+    );
+    return converted != null && converted.isFinite && converted > 0
+        ? converted
+        : null;
+  }
+
+  /// Round only the picker text. Keep [base] for later conversions and Save.
+  String displayAmount(double base, String unit) {
+    final perUnit = toBase(unit, '1');
+    if (perUnit == null || !base.isFinite || base <= 0) return '';
+    final amount = base / perUnit;
+    if (!amount.isFinite || amount <= 0) return '';
+    // A very small fraction of a large serving must never display as zero.
+    if (amount < 0.005) return amount.toStringAsPrecision(2);
+    return amount.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
   /// Preserve a valid selection. If metadata removed the selected unit,
   /// convert its amount to the new base unit using the previous snapshot.
   /// An unconvertible saved unit requires a new amount, never a guessed one.
@@ -40,19 +65,9 @@ class MealQuantityUnits {
   }) {
     final normalized = canonical(unit);
     if (values.contains(normalized)) return (unit: normalized, amount: amount);
-    final quantity = double.tryParse(amount.replaceAll(',', '.'));
-    final converted = quantity == null
-        ? null
-        : ComputeRecipeNutritionUseCase().convertAmountToGrams(
-            amount: quantity,
-            unit: normalized,
-            servingQuantityG: (previousMeal ?? meal).scalableServingQuantity,
-          );
-    return (
-      unit: baseUnit,
-      amount: converted != null && converted.isFinite
-          ? converted.toString()
-          : '',
-    );
+    final converted = MealQuantityUnits(
+      previousMeal ?? meal,
+    ).toBase(normalized, amount);
+    return (unit: baseUnit, amount: converted?.toString() ?? '');
   }
 }

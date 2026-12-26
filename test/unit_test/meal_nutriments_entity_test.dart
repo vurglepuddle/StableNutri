@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_food_nutriment_dto.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_nutriments_dto.dart';
@@ -8,6 +9,28 @@ FDCFoodNutrimentDTO _fdc(int id, double amount) =>
     FDCFoodNutrimentDTO(nutrientId: id, amount: amount);
 
 void main() {
+  test('non-finite values on disk leave the other nutrients intact', () {
+    final saved = MealNutrimentsDBO(
+      energyKcal100: double.nan,
+      carbohydrates100: 3.14159,
+      fat100: 0,
+      proteins100: double.infinity,
+      sugars100: null,
+      saturatedFat100: null,
+      fiber100: 2,
+      vitaminD100: double.negativeInfinity,
+      sodium100: 22.1,
+    );
+    final meal = MealNutrimentsEntity.fromMealNutrimentsDBO(saved);
+    expect(meal.energyKcal100, isNull);
+    expect(meal.proteins100, isNull);
+    expect(meal.vitaminD100, isNull);
+    expect(meal.fat100, 0);
+    expect(meal.carbohydrates100, 3.14159);
+    expect(meal.sodium100, 22.1);
+    expect(saved.energyKcal100!.isNaN, isTrue);
+  });
+
   group('MealNutrimentsEntity.fromFDCNutriments', () {
     test('maps core macros correctly', () {
       final entity = MealNutrimentsEntity.fromFDCNutriments([

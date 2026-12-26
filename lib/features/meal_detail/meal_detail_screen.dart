@@ -15,7 +15,6 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_library_item_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -66,10 +65,10 @@ class _MealDetailScreenState extends State<MealDetailScreen>
   /// The diary entry being edited, or null when adding the food.
   IntakeEntity? _logged;
 
-  /// The entry's amount as first shown; saved unchanged, it keeps its exact
-  /// stored amount rather than the two decimals in the field.
-  String? _loggedUnit;
-  String? _loggedQuantity;
+  /// Underlying grams or ml while showing a rounded serving/ounce count.
+  /// Only a user edit to the quantity discards the extra precision.
+  double? _exactAmount;
+  bool _oneOff = false;
 
   /// Set while a save or removal is being written; a second tap would move
   /// the day's totals twice.
@@ -81,10 +80,6 @@ class _MealDetailScreenState extends State<MealDetailScreen>
 
   late String _selectedUnit;
   bool _initialized = false;
-  bool _updatingSelection = false;
-
-  bool _hydrationRequested = false;
-  bool _libraryFlagsRequested = false;
   bool _userChangedSelection = false;
 
   @override
@@ -156,6 +151,7 @@ class _MealDetailScreenState extends State<MealDetailScreen>
     _usesImperialUnits = args.usesImperialUnits;
     final logged = args.loggedIntake;
     _logged = logged;
+    _oneOff = args.oneOff;
 
     _refreshTotals();
 
@@ -164,7 +160,6 @@ class _MealDetailScreenState extends State<MealDetailScreen>
       meal = logged.meal;
       intakeTypeEntity = logged.type;
       if (meal.source != MealSourceEntity.recipe) {
-        _libraryFlagsRequested = true;
         _loadLibraryFlags();
       }
       _applyLoggedSelection(logged);
@@ -174,12 +169,10 @@ class _MealDetailScreenState extends State<MealDetailScreen>
     // Thin OFF search results get hydrated to the full product record (serving
     // fields + micronutrients) once, in the background; the listener in build()
     // swaps the displayed meal in when it arrives.
-    if (!_hydrationRequested) {
-      _hydrationRequested = true;
+    if (!_oneOff) {
       _mealDetailBloc.add(HydrateMealEvent(meal));
     }
-    if (!_libraryFlagsRequested && meal.source != MealSourceEntity.recipe) {
-      _libraryFlagsRequested = true;
+    if (meal.source != MealSourceEntity.recipe) {
       _loadLibraryFlags();
     }
 
@@ -210,52 +203,63 @@ class _MealDetailScreenState extends State<MealDetailScreen>
   void _applyLoggedSelection(IntakeEntity intake) {
     final units = MealQuantityUnits(meal);
     var unit = MealQuantityUnits.canonical(intake.unit);
-    final serving = meal.scalableServingQuantity;
-    double? amount = switch (unit) {
-      'serving' => serving == null ? null : intake.amount / serving,
-      'oz' => UnitCalc.gToOz(intake.amount),
-      'fl.oz' => UnitCalc.mlToFlOz(intake.amount),
-      _ => intake.amount,
-    };
-    if (amount == null || !units.values.contains(unit)) {
-      unit = units.values.contains(units.baseUnit) ? units.baseUnit : 'g/ml';
-      amount = intake.amount;
-    }
-    final text = amount.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
-    _loggedUnit = unit;
-    _loggedQuantity = text;
-    _setSelection(unit: unit, amount: text);
+    if (!units.values.contains(unit)) unit = units.baseUnit;
+    _setSelection(
+      unit: unit,
+      amount: units.displayAmount(intake.amount, unit),
+      exactAmount: intake.amount,
+    );
   }
 
-  // Update the controller and selected ID together before rebuilding the
-  // dropdown. Controller notifications during hydration are not user edits.
-  void _setSelection({required String unit, required String amount}) {
-    _updatingSelection = true;
+  void _setSelection({
+    required String unit,
+    required String amount,
+    double? exactAmount,
+  }) {
     _selectedUnit = unit;
+    _exactAmount = amount.isEmpty ? null : exactAmount;
     quantityTextController.text = amount;
-    _updatingSelection = false;
     _updateNutrition(unit, amount);
   }
 
   void _updateNutrition(String unit, String amount) {
-    final logged = _logged;
-    // A saved amount can be more precise than the two decimals shown for
-    // servings or ounces. Preview exactly what Save will write.
-    final exactAmount =
-        logged != null &&
-            unit == _loggedUnit &&
-            amount == _loggedQuantity &&
-            meal.scalableServingQuantity == logged.meal.scalableServingQuantity
-        ? logged.amount
-        : null;
     _mealDetailBloc.add(
       UpdateKcalEvent(
         meal: meal,
         selectedUnit: unit,
         totalQuantity: amount,
-        exactAmount: exactAmount,
+        exactAmount: _exactAmount,
       ),
     );
+  }
+
+  void _convertSelection(String unit, MealEntity previousMeal) {
+    final base =
+        _exactAmount ??
+        MealQuantityUnits(
+          previousMeal,
+        ).toBase(_selectedUnit, quantityTextController.text);
+    _setSelection(
+      unit: unit,
+      amount: base == null
+          ? ''
+          : MealQuantityUnits(meal).displayAmount(base, unit),
+      exactAmount: base,
+    );
+  }
+
+  void _reconcileSelection(MealEntity previousMeal) {
+    final units = MealQuantityUnits(meal);
+    if (!units.values.contains(_selectedUnit)) {
+      _convertSelection(units.baseUnit, previousMeal);
+      return;
+    }
+    // Editing the size of a serving keeps the chosen number of servings.
+    if (_selectedUnit == 'serving' &&
+        meal.scalableServingQuantity != previousMeal.scalableServingQuantity) {
+      _exactAmount = null;
+    }
+    _updateNutrition(_selectedUnit, quantityTextController.text);
   }
 
   /// Apply the hydrated full product to the screen. If the user hasn't touched
@@ -279,37 +283,23 @@ class _MealDetailScreenState extends State<MealDetailScreen>
       );
     }
     if (_userChangedSelection) {
-      final selection = MealQuantityUnits(meal).reconcile(
-        _selectedUnit,
-        quantityTextController.text,
-        previousMeal: previousMeal,
-      );
-      _setSelection(unit: selection.unit, amount: selection.amount);
+      _reconcileSelection(previousMeal);
     } else {
       _applyInitialSelection();
     }
     setState(() {});
   }
 
-  Future<void> _loadLibraryFlags() async {
+  void _loadLibraryFlags() {
     final saved = locator<UpdateLibraryItemUsecase>().getSavedMeal(meal);
     if (saved != null && mounted) {
       final updated = meal.copyWith(
         isFavorite: saved.isFavorite,
         isRescue: saved.isRescue,
       );
-      setState(() => meal = updated);
-      // A logged entry is an older copy: it must not replace the Library's.
-      if (_logged != null) return;
-      // If hydration already supplied a fuller remote record, refresh the
-      // saved Library snapshot without changing either user label.
-      unawaited(
-        locator<UpdateLibraryItemUsecase>().updateMeal(
-          updated,
-          favorite: updated.isFavorite,
-          rescue: updated.isRescue,
-        ),
-      );
+      // Reading flags must not replace a saved correction with a search
+      // snapshot before the hydration event has even read the Library.
+      meal = updated;
     }
   }
 
@@ -317,7 +307,7 @@ class _MealDetailScreenState extends State<MealDetailScreen>
     final library = locator<UpdateLibraryItemUsecase>();
     final isFavorite = favorite ?? meal.isFavorite;
     final isRescue = rescue ?? meal.isRescue;
-    if (_logged != null) {
+    if (_logged != null || _oneOff) {
       // Label the Library's own copy when there is one; the logged copy is
       // saved only when the food is not in the Library yet.
       await library.updateMeal(
@@ -385,6 +375,7 @@ class _MealDetailScreenState extends State<MealDetailScreen>
           },
           child: MealDetailBottomSheet(
             product: meal,
+            oneOff: _oneOff,
             day: _day,
             intakeTypeEntity: intakeTypeEntity,
             mealDetailBloc: _mealDetailBloc,
@@ -460,19 +451,7 @@ class _MealDetailScreenState extends State<MealDetailScreen>
             Semantics(
               identifier: 'meal-detail-edit',
               child: IconButton(
-                onPressed: _logged != null
-                    ? _editLoggedFood
-                    : () {
-                        Navigator.of(context).pushNamed(
-                          NavigationOptions.editMealRoute,
-                          arguments: EditMealScreenArguments(
-                            _day,
-                            meal,
-                            intakeTypeEntity,
-                            _usesImperialUnits,
-                          ),
-                        );
-                      },
+                onPressed: isHydrating ? null : _editFood,
                 icon: const Icon(Icons.edit_rounded),
               ),
             ),
@@ -566,7 +545,7 @@ class _MealDetailScreenState extends State<MealDetailScreen>
                   MealDetailNutrimentsTable(
                     product: meal,
                     usesImperialUnits: _usesImperialUnits,
-                    servingQuantity: meal.servingQuantity,
+                    servingQuantity: meal.scalableServingQuantity,
                     servingUnit: meal.servingUnit,
                     showMicronutrients: _showMicronutrients,
                   ),
@@ -598,11 +577,13 @@ class _MealDetailScreenState extends State<MealDetailScreen>
   }
 
   void onQuantityOrUnitChanged(String? quantityString, String? unit) {
-    if (_updatingSelection || quantityString == null || unit == null) {
+    if (quantityString == null || unit == null) return;
+    _userChangedSelection = true;
+    if (unit != _selectedUnit) {
+      setState(() => _convertSelection(unit, meal));
       return;
     }
-    _userChangedSelection = true;
-    setState(() => _selectedUnit = unit);
+    _exactAmount = null;
     _updateNutrition(unit, quantityString);
   }
 
@@ -614,28 +595,31 @@ class _MealDetailScreenState extends State<MealDetailScreen>
         n.proteins100 == null;
   }
 
-  /// Edits this entry's own copy of the food. The Library and other
-  /// entries keep theirs.
-  Future<void> _editLoggedFood() async {
-    final edited = await Navigator.of(context).pushNamed<Object?>(
+  /// Return to this picker so an edit keeps the user's amount and meal slot.
+  Future<void> _editFood() async {
+    final result = await Navigator.of(context).pushNamed<Object?>(
       NavigationOptions.editMealRoute,
       arguments: EditMealScreenArguments(
         _day,
         meal,
         intakeTypeEntity,
         _usesImperialUnits,
-        snapshotOnly: true,
+        snapshotOnly: _logged != null,
+        returnToDetail: true,
+        oneOff: _oneOff,
       ),
     );
-    if (edited is! MealEntity || !mounted) return;
+    if (!mounted) return;
     final previous = meal;
-    setState(() => meal = edited);
-    final selection = MealQuantityUnits(meal).reconcile(
-      _selectedUnit,
-      quantityTextController.text,
-      previousMeal: previous,
-    );
-    _setSelection(unit: selection.unit, amount: selection.amount);
+    if (result is MealEntity) {
+      meal = result;
+    } else if (result is ({MealEntity meal, bool oneOff})) {
+      meal = result.meal;
+      _oneOff = result.oneOff;
+    } else {
+      return;
+    }
+    setState(() => _reconcileSelection(previous));
   }
 
   void _showQuantityError(String message) {
@@ -654,7 +638,12 @@ class _MealDetailScreenState extends State<MealDetailScreen>
       quantityTextController.text.replaceAll(',', '.'),
     );
     // Validate quantity (#209, #210)
-    if (amount == null || amount <= 0 || typed == null || typed <= 0) {
+    if (amount == null ||
+        !amount.isFinite ||
+        amount <= 0 ||
+        typed == null ||
+        !typed.isFinite ||
+        typed <= 0) {
       _showQuantityError('${s.quantityLabel} must be greater than 0');
       return;
     }
@@ -784,11 +773,15 @@ class MealDetailScreenArguments {
   /// on its amount and meal, and saves or removes it.
   final IntakeEntity? loggedIntake;
 
+  /// Use the edited food only for this entry, leaving the Library unchanged.
+  final bool oneOff;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
     this.day,
     this.usesImperialUnits, {
     this.loggedIntake,
+    this.oneOff = false,
   });
 }

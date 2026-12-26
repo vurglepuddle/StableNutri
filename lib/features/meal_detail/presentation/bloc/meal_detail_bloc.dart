@@ -13,7 +13,6 @@ import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -54,7 +53,8 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
        ) {
     on<UpdateKcalEvent>((event, emit) async {
       try {
-        final selection = MealQuantityUnits(event.meal).reconcile(
+        final units = MealQuantityUnits(event.meal);
+        final selection = units.reconcile(
           event.selectedUnit ?? state.selectedUnit,
           event.totalQuantity ?? state.totalQuantity,
         );
@@ -66,33 +66,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
         final fatPerUnit = (event.meal.nutriments.fatPerUnit ?? 0);
         final proteinPerUnit = (event.meal.nutriments.proteinsPerUnit ?? 0);
 
-        final parsedQuantity = double.tryParse(
-          selectedTotalQuantity.replaceAll(',', '.'),
-        );
-        final quantity =
-            parsedQuantity != null &&
-                parsedQuantity.isFinite &&
-                parsedQuantity > 0
-            ? parsedQuantity
-            : 0.0;
-
-        // Convert quantity based on selected unit
-        double convertedQuantity = quantity;
-        if (selectedUnit == UnitDropdownItem.serving.toString()) {
-          // `scalableServingQuantity`, not `servingQuantity`: OFF often
-          // leaves the numeric field empty while `serving_size` carries the
-          // figure as text. Reading only the numeric one left this branch
-          // silently doing nothing, so "1 serving" logged one gram.
-          final serving = event.meal.scalableServingQuantity;
-          if (serving != null) {
-            convertedQuantity = quantity * serving;
-          }
-        } else if (selectedUnit == UnitDropdownItem.oz.toString()) {
-          convertedQuantity = UnitCalc.ozToG(quantity);
-        } else if (selectedUnit == UnitDropdownItem.flOz.toString()) {
-          convertedQuantity = UnitCalc.flOzToMl(quantity);
-        }
-        convertedQuantity = event.exactAmount ?? convertedQuantity;
+        final exact = event.exactAmount;
+        final convertedQuantity = exact != null && exact.isFinite && exact > 0
+            ? exact
+            : units.toBase(selectedUnit, selectedTotalQuantity) ?? 0.0;
 
         emit(
           state.copyWith(
@@ -132,7 +109,9 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
 
     on<HydrateMealEvent>((event, emit) async {
       final meal = event.meal;
-      final code = meal.code;
+      final code = meal.source == MealSourceEntity.off && !meal.detailed
+          ? meal.code
+          : null;
       final profileGeneration = _customMealDataSource?.profileGeneration;
       // Selection keeps even a thin snapshot immediately. If a full saved
       // copy exists, use it before considering the expiring cache/network.
@@ -141,19 +120,15 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
         emit(state.copyWith(hydratedMeal: MealEntity.fromMealDBO(saved)));
         return;
       }
+      if (code != null && code.isNotEmpty) {
+        emit(state.copyWith(isHydrating: true));
+      }
       try {
         await _customMealDataSource?.saveRemoteMealForOffline(meal);
       } catch (e, st) {
         log.warning('Could not save selected food offline', e, st);
       }
-      if (meal.source != MealSourceEntity.off ||
-          meal.detailed ||
-          code == null ||
-          code.isEmpty) {
-        return;
-      }
-
-      emit(state.copyWith(isHydrating: true));
+      if (code == null || code.isEmpty) return;
       try {
         // A full cache entry (from an earlier scan/hydration) lets us skip the
         // network entirely and works offline; otherwise fetch and cache it.
@@ -191,8 +166,9 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     String amountText,
     IntakeTypeEntity type,
     MealEntity meal,
-    DateTime day,
-  ) async {
+    DateTime day, {
+    bool saveForOffline = true,
+  }) async {
     final profileGeneration = _customMealDataSource?.profileGeneration;
     final quantity = double.parse(amountText.replaceAll(',', '.'));
 
@@ -219,6 +195,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       // because a secondary calendar total could not be refreshed.
       log.warning('Could not update tracked day for saved food', e, st);
     }
+    if (!saveForOffline) return;
     try {
       if (_customMealDataSource?.profileGeneration == profileGeneration) {
         await _customMealDataSource?.saveRemoteMealForOffline(meal);

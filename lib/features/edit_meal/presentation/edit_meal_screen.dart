@@ -89,6 +89,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
 
   late bool _editOnly;
   late bool _snapshotOnly;
+  late bool _returnToDetail;
   late bool _newFood;
 
   /// Where the values came from when the form opened pre-filled; null for
@@ -214,6 +215,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _usesImperialUnits = args.usesImperialUnits;
     _editOnly = args.editOnly;
     _snapshotOnly = args.snapshotOnly;
+    _returnToDetail = args.returnToDetail;
+    _saveForLater = !args.oneOff;
     _newFood = args.newFood;
     _prefilledFrom = args.prefilledFrom;
 
@@ -369,10 +372,15 @@ class _EditMealScreenState extends State<EditMealScreen> {
   double? get _servingMetric {
     if (_countBased) return null;
     final original = _mealEntity.scalableServingQuantity;
-    if (_serving.isUnchanged && original != null) return original;
+    if (_serving.isUnchanged &&
+        original != null &&
+        _unit == (_mealEntity.isLiquid ? 'ml' : 'g')) {
+      return original;
+    }
     final shown = _serving.value;
-    if (shown == null || shown <= 0) return null;
-    return _fromDisplayQuantity(shown);
+    if (shown == null || !shown.isFinite || shown <= 0) return null;
+    final metric = _fromDisplayQuantity(shown);
+    return metric.isFinite ? metric : null;
   }
 
   double _toDisplayQuantity(double metric) {
@@ -736,6 +744,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
       }
 
       final serving = _servingMetric;
+      if (!_countBased &&
+          _serving.controller.text.isNotEmpty &&
+          serving == null) {
+        _showError(s.customFoodServingNeeded);
+        return;
+      }
       final double factor;
       if (_countBased) {
         factor = 100 / _countServing;
@@ -751,6 +765,15 @@ class _EditMealScreenState extends State<EditMealScreen> {
       double? per100(_NumberField field) {
         final value = field.value;
         return value == null ? null : value * factor;
+      }
+
+      if (_nutritionFields.any(
+        (field) =>
+            field.controller.text.trim().isNotEmpty &&
+            per100(field)?.isFinite != true,
+      )) {
+        _showError(s.errorMealSave);
+        return;
       }
 
       // The energy field is in the user's unit (#177 follow-up); storage is
@@ -848,7 +871,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
       }
 
       if (!mounted) return;
-      if (_editOnly) {
+      if (_returnToDetail) {
+        Navigator.of(
+          context,
+        ).pop((meal: newMealEntity, oneOff: !_saveForLater));
+      } else if (_editOnly) {
         // Pop the saved meal rather than nothing. Callers that only wanted
         // the side effect (the Library list, the recipes page) ignore the
         // result exactly as before; the scanner's not-found flow needs it,
@@ -864,6 +891,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
             _intakeTypeEntity,
             _day,
             usesImperialUnits,
+            oneOff: !_saveForLater,
           ),
         );
       }
@@ -993,6 +1021,10 @@ class EditMealScreenArguments {
   /// and nothing is saved to the Library.
   final bool snapshotOnly;
 
+  /// Return an edited meal to the open picker along with its Library choice.
+  final bool returnToDetail;
+  final bool oneOff;
+
   /// The food is new even though [mealEntity] arrives with a name — one
   /// found for a scanned code — so the form says "New food", not "Edit".
   final bool newFood;
@@ -1009,6 +1041,8 @@ class EditMealScreenArguments {
     this.usesImperialUnits, {
     this.editOnly = false,
     this.snapshotOnly = false,
+    this.returnToDetail = false,
+    this.oneOff = false,
     this.newFood = false,
     this.prefilledFrom,
   });

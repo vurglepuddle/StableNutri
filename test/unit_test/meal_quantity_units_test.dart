@@ -18,6 +18,20 @@ MealEntity meal({String? unit, double? serving, String? servingSize}) =>
     );
 
 void main() {
+  test('picker converts metric, imperial and text-based servings', () {
+    final units = MealQuantityUnits(
+      meal(unit: 'ml', servingSize: '1 cup (250 ml)'),
+    );
+    expect(units.toBase('serving', '1,5'), 375);
+    expect(units.displayAmount(375, 'serving'), '1.5');
+    expect(units.toBase('fl oz', '2'), closeTo(59.147, 1e-8));
+    expect(units.displayAmount(59.147, 'fl.oz'), '2');
+    expect(units.displayAmount(0.1, 'serving'), isNot('0'));
+    expect(units.toBase('serving', ''), isNull);
+    expect(units.toBase('fl.oz', 'NaN'), isNull);
+    expect(units.toBase('serving', '1e308'), isNull);
+  });
+
   test(
     'external unit casing and whitespace preserve product classification',
     () {

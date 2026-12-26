@@ -60,6 +60,7 @@ void main() {
     bool snapshotOnly = false,
     String? prefilledFrom,
     bool prefersKj = false,
+    bool imperial = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -96,7 +97,7 @@ void main() {
                         DateTime(2026, 9, 25),
                         meal ?? MealEntity.empty(),
                         IntakeTypeEntity.lunch,
-                        false,
+                        imperial,
                         editOnly: true,
                         snapshotOnly: snapshotOnly,
                         newFood: newFood,
@@ -174,6 +175,36 @@ void main() {
     await selectEnergyUnit(tester, true);
     await save(tester);
     expect(result!.nutriments.energyKcal100, closeTo(12.34, 1e-10));
+  });
+
+  testWidgets('editing weight ounces into fluid ounces uses the new unit', (
+    tester,
+  ) async {
+    final meal = MealEntity(
+      code: 'drink',
+      name: 'Orange juice',
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: 28.3495,
+      servingUnit: 'g',
+      servingSize: null,
+      nutriments: MealNutrimentsEntity.empty(),
+      source: MealSourceEntity.custom,
+    );
+    await pumpForm(tester, meal: meal, imperial: true);
+    expect(
+      tester
+          .widget<TextField>(field(l10nEn.customFoodServingSizeLabel))
+          .controller!
+          .text,
+      '1',
+    );
+    await tester.tap(find.text(l10nEn.flOzUnit));
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect(result!.servingUnit, 'ml');
+    expect(result!.servingQuantity, closeTo(29.5735, 1e-8));
   });
 
   testWidgets('a new food saves its serving and per-100 values', (

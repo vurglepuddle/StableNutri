@@ -21,6 +21,7 @@ class MealDetailBottomSheet extends StatefulWidget {
   final IntakeTypeEntity intakeTypeEntity;
   final TextEditingController quantityTextController;
   final MealDetailBloc mealDetailBloc;
+  final bool oneOff;
 
   /// Set for a logged entry, which is saved or removed instead of added.
   final VoidCallback? onSave;
@@ -36,6 +37,7 @@ class MealDetailBottomSheet extends StatefulWidget {
     required this.intakeTypeEntity,
     required this.quantityTextController,
     required this.mealDetailBloc,
+    this.oneOff = false,
     this.onSave,
     this.onRemove,
     this.bottomInset = 0,
@@ -195,8 +197,15 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       '.',
     );
     final quantity = double.tryParse(quantityText);
+    final selection = widget.mealDetailBloc.state;
+    final base = double.tryParse(selection.totalQuantityConverted);
 
-    if (quantity == null || !quantity.isFinite || quantity <= 0) {
+    if (quantity == null ||
+        !quantity.isFinite ||
+        quantity <= 0 ||
+        base == null ||
+        !base.isFinite ||
+        base <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -226,7 +235,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     final entry = DayBoundaryCalc.entryTimeForAdd(widget.day);
     final type = widget.intakeTypeEntity;
     final product = widget.product;
-    final selection = bloc.state;
+    final oneOff = widget.oneOff;
     try {
       final duplicate = await bloc.mealDay.contains(entry, type, product);
       if (!context.mounted) return;
@@ -246,6 +255,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
         type,
         product,
         entry,
+        saveForOffline: !oneOff,
       );
     } catch (error, stack) {
       bloc.log.warning('Could not add food', error, stack);

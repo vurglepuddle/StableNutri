@@ -154,6 +154,10 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
+      IconButton editButton() => tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.edit_rounded),
+      );
+      expect(editButton().onPressed, isNull);
       final dropdown = find.byType(DropdownButtonFormField<String>);
       if (edit) {
         tester.widget<DropdownButtonFormField<String>>(dropdown).onChanged!(
@@ -165,6 +169,7 @@ void main() {
       }
       products.result.complete(_meal(unit: 'ml', detailed: true));
       await tester.pumpAndSettle();
+      expect(editButton().onPressed, isNotNull);
       expect(tester.takeException(), isNull);
       final field = tester.widget<DropdownButtonFormField<String>>(dropdown);
       expect(field.initialValue, 'ml');

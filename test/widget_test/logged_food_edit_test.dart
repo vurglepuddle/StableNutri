@@ -219,6 +219,61 @@ void main() {
     ),
   );
 
+  Future<void> chooseUnit(WidgetTester tester, String unit) async {
+    tester
+        .widget<DropdownButtonFormField<String>>(
+          find.byType(DropdownButtonFormField<String>),
+        )
+        .onChanged!(unit);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('unit changes keep the exact weight through rounded displays', (
+    tester,
+  ) async {
+    await pumpEntry(tester);
+    await chooseUnit(tester, 'g');
+    expect(quantity(tester).controller!.text, '225');
+    await chooseUnit(tester, 'oz');
+    expect(quantity(tester).controller!.text, '7.94');
+    expect(bloc.state.totalKcal, 180);
+    await chooseUnit(tester, 'serving');
+    expect(quantity(tester).controller!.text, '1.5');
+
+    await chooseUnit(tester, 'g');
+    await tester.enterText(find.byType(TextFormField).first, '10');
+    await tester.pump();
+    await chooseUnit(tester, 'serving');
+    expect(quantity(tester).controller!.text, '0.07');
+    await tester.tap(find.byType(TextFormField).first);
+    await tester.pump();
+    expect(bloc.state.totalKcal, 8);
+    await tester.tap(find.text(l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+    expect(home.replaced.single.$2.amount, 10);
+    expect(home.replaced.single.$2.unit, 'serving');
+  });
+
+  testWidgets('clearing and choosing a preset replace the converted weight', (
+    tester,
+  ) async {
+    await pumpEntry(tester);
+    await chooseUnit(tester, 'oz');
+    await tester.enterText(find.byType(TextFormField).first, '');
+    await tester.pump();
+    await chooseUnit(tester, 'g');
+    expect(quantity(tester).controller!.text, isEmpty);
+    expect(bloc.state.totalKcal, 0);
+    await tester.tap(find.widgetWithText(ActionChip, '50'));
+    await tester.pumpAndSettle();
+    expect(bloc.state.totalKcal, 40);
+    await chooseUnit(tester, 'serving');
+    expect(bloc.state.totalKcal, 40);
+    await tester.tap(find.widgetWithText(ActionChip, '2'));
+    await tester.pumpAndSettle();
+    expect(bloc.state.totalKcal, 240);
+  });
+
   testWidgets('opens on the logged amount, in servings', (tester) async {
     await pumpEntry(tester);
     expect(quantity(tester).controller!.text, '1.5');

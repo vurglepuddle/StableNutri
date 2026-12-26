@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_quantity_units.dart';
@@ -40,24 +40,13 @@ class _MealAmountPickerState extends State<MealAmountPicker> {
   @override
   void initState() {
     super.initState();
-    widget.quantityTextController.addListener(_onQuantityChanged);
     _quantityFocusNode.addListener(_onQuantityFocusChanged);
-  }
-
-  @override
-  void didUpdateWidget(MealAmountPicker oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.quantityTextController != widget.quantityTextController) {
-      oldWidget.quantityTextController.removeListener(_onQuantityChanged);
-      widget.quantityTextController.addListener(_onQuantityChanged);
-    }
   }
 
   @override
   void dispose() {
     _quantityFocusNode.removeListener(_onQuantityFocusChanged);
     _quantityFocusNode.dispose();
-    widget.quantityTextController.removeListener(_onQuantityChanged);
     super.dispose();
   }
 
@@ -75,13 +64,6 @@ class _MealAmountPickerState extends State<MealAmountPicker> {
     widget.quantityTextController.selection = TextSelection(
       baseOffset: 0,
       extentOffset: text.length,
-    );
-  }
-
-  void _onQuantityChanged() {
-    widget.onQuantityOrUnitChanged(
-      widget.quantityTextController.text,
-      widget.selectedUnit,
     );
   }
 
@@ -110,14 +92,13 @@ class _MealAmountPickerState extends State<MealAmountPicker> {
                   controller: widget.quantityTextController,
                   focusNode: _quantityFocusNode,
                   onTap: _selectAllQuantityText,
+                  // Selecting the text is not a change to the exact quantity.
+                  onChanged: (text) =>
+                      widget.onQuantityOrUnitChanged(text, widget.selectedUnit),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp(r'^\d+([.,]\d{0,2})?$'),
-                    ),
-                  ],
+                  inputFormatters: CustomTextInputFormatter.doubleOnly(),
                   decoration: InputDecoration(
                     border: const OutlineInputBorder(
                       borderRadius: Dimens.borderRadiusM,
@@ -148,10 +129,13 @@ class _MealAmountPickerState extends State<MealAmountPicker> {
                       _unitItem(context, unit),
                   ],
                   onChanged: widget.enabled
-                      ? (value) => widget.onQuantityOrUnitChanged(
-                          widget.quantityTextController.text,
-                          value,
-                        )
+                      ? (value) {
+                          if (value == widget.selectedUnit) return;
+                          widget.onQuantityOrUnitChanged(
+                            widget.quantityTextController.text,
+                            value,
+                          );
+                        }
                       : null,
                 ),
               ),

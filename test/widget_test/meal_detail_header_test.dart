@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
@@ -19,11 +20,14 @@ import 'package:opennutritracker/core/presentation/widgets/thumbnail_image.dart'
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
+import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
@@ -107,6 +111,8 @@ class _Day extends Fake implements GetMealDayUsecase {
 
 class _Config extends Fake implements ConfigEntity {
   @override
+  bool get usesImperialFoodUnits => false;
+  @override
   bool get showMicronutrients => false;
   @override
   int get dayStartOffsetTotalMinutes => 270;
@@ -118,8 +124,27 @@ class _GetConfig extends Fake implements GetConfigUsecase {
 }
 
 class _Library extends Fake implements UpdateLibraryItemUsecase {
+  _Library(this.saved);
+  final MealEntity? saved;
   @override
-  MealEntity? getSavedMeal(MealEntity meal) => null;
+  MealEntity? getSavedMeal(MealEntity meal) => saved;
+}
+
+class _SavedMeals extends Fake implements CustomMealDataSource {
+  _SavedMeals(this.existing);
+  final MealEntity existing;
+  final writes = <String?>[];
+
+  @override
+  int get profileGeneration => 1;
+  @override
+  MealDBO? findMatchingMeal(MealEntity meal) =>
+      MealDBO.fromMealEntity(existing);
+  @override
+  Future<void> saveRemoteMealForOffline(MealEntity meal) async =>
+      writes.add(meal.name);
+  @override
+  Future<void> saveCustomMeal(MealDBO meal) async => writes.add(meal.name);
 }
 
 /// Hydration returns the same product, so the screen settles.
@@ -178,6 +203,7 @@ void main() {
     MealEntity meal, {
     double textScale = 1,
     DateTime? entry,
+    _SavedMeals? saved,
   }) async {
     tester.view.physicalSize = const Size(411, 900);
     tester.view.devicePixelRatio = 1;
@@ -194,6 +220,7 @@ void main() {
       day,
       _Products(meal),
       _Cache(),
+      customMealDataSource: saved,
     );
     energy = EnergyUnitProvider();
     locator.registerSingleton<HomeBloc>(home);
@@ -202,7 +229,14 @@ void main() {
     locator.registerSingleton<MealDetailBloc>(bloc);
     locator.registerSingleton<CacheManager>(_Images());
     locator.registerSingleton<GetConfigUsecase>(_GetConfig());
-    locator.registerSingleton<UpdateLibraryItemUsecase>(_Library());
+    locator.registerSingleton<UpdateLibraryItemUsecase>(
+      _Library(saved?.existing),
+    );
+    if (saved != null) {
+      final editBloc = EditMealBloc(_GetConfig(), saved);
+      locator.registerSingleton<EditMealBloc>(editBloc);
+      addTearDown(editBloc.close);
+    }
     addTearDown(() async {
       await locator.reset();
       await bloc.close();
@@ -214,6 +248,9 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: const [S.delegate],
           supportedLocales: S.supportedLocales,
+          routes: {
+            NavigationOptions.editMealRoute: (_) => const EditMealScreen(),
+          },
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,
@@ -236,6 +273,41 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'a one-off correction keeps its amount and leaves the Library alone',
+    (tester) async {
+      final saved = _SavedMeals(_meal(name: 'Saved potato'));
+      await pumpDetail(tester, _meal(), saved: saved);
+      expect(find.text('Saved potato'), findsWidgets);
+      await tester.enterText(find.byType(TextFormField).first, '125');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.edit_rounded));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField &&
+              widget.decoration?.labelText == l10nEn.mealNameLabel,
+        ),
+        'Just this potato',
+      );
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.buttonSaveLabel));
+      await tester.pumpAndSettle();
+      expect(find.text('Just this potato'), findsWidgets);
+      expect(locator<MealDetailBloc>().state.totalKcal, closeTo(107.5, 1e-8));
+      totals.written.complete();
+      await tester.tap(find.text(l10nEn.addLabel));
+      await tester.pumpAndSettle();
+      expect(adds.saved.single.meal.name, 'Just this potato');
+      expect(adds.saved.single.amount, 125);
+      expect(saved.writes, isEmpty);
+    },
+  );
 
   testWidgets('a stale Today route follows the day boundary, then saves once', (
     tester,

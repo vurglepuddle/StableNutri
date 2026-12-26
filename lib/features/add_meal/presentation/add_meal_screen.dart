@@ -383,12 +383,14 @@ class _AddMealScreenState extends State<AddMealScreen> {
                               fs.remoteFailed);
                       final failed = productsFailed || foodFailed;
                       void retry() {
-                        if (productsFailed)
+                        if (productsFailed) {
                           _productsBloc.add(
                             LoadProductsEvent(searchString: query),
                           );
-                        if (foodFailed)
+                        }
+                        if (foodFailed) {
                           _foodBloc.add(LoadFoodEvent(searchString: query));
+                        }
                       }
 
                       if (merged.isEmpty) {
@@ -559,8 +561,9 @@ class _AddMealScreenState extends State<AddMealScreen> {
               );
             } else if (state is RecentMealLoadedState) {
               final searchAll = query.trim().length >= minQueryLength;
-              if (!searchAll && state.recentMeals.isEmpty)
+              if (!searchAll && state.recentMeals.isEmpty) {
                 return const NoResultsWidget();
+              }
               return ListView.builder(
                 itemCount: state.recentMeals.length + (searchAll ? 1 : 0),
                 itemBuilder: (context, index) {

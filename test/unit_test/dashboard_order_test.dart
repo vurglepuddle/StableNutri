@@ -50,11 +50,15 @@ void main() {
       );
       await profile.put(
         'ConfigKey',
-        ConfigDBO.empty()..dailyIntakeLowerKcal = 1600,
+        ConfigDBO.empty()
+          ..dailyIntakeLowerKcal = 1600
+          ..dailyIntakeUpperKcal = 2000,
       );
       await other.put(
         'ConfigKey',
-        ConfigDBO.empty()..dailyIntakeLowerKcal = 1800,
+        ConfigDBO.empty()
+          ..dailyIntakeLowerKcal = 1800
+          ..dailyIntakeUpperKcal = 2200,
       );
       ConfigRepository repository(Box<ConfigDBO> box) => ConfigRepository(
         ConfigDataSource(FakeHiveDBProvider(configBox: box, appConfigBox: app)),
@@ -68,7 +72,10 @@ void main() {
       expect(config.showWaterTracking, isFalse);
       expect(config.usesRangeGauge, isFalse);
       expect(config.dailyIntakeLowerKcal, 1600);
-      expect((await repository(other).getConfig()).dailyIntakeLowerKcal, 1800);
+      expect(config.dailyIntakeUpperKcal, 2000);
+      final otherConfig = await repository(other).getConfig();
+      expect(otherConfig.dailyIntakeLowerKcal, 1800);
+      expect(otherConfig.dailyIntakeUpperKcal, 2200);
       await repository(other).setConfigShowWaterTracking(true);
       expect((await repository(profile).getConfig()).dashboardOrder, order);
       await repository(profile).setDashboardOrder(DashboardSection.values);

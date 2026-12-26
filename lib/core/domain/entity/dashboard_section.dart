@@ -21,8 +21,7 @@ enum DashboardSection {
     if (names == null) return values;
     final known = values.asNameMap();
     return List.unmodifiable({
-      for (final name in names)
-        if (known[name] case final section?) section,
+      for (final name in names) ?known[name],
       ...values,
     });
   }

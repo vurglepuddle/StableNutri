@@ -240,6 +240,10 @@ class WeightTrendChart extends StatelessWidget {
                           fitInside: SideTitleFitInsideData.fromTitleMeta(
                             meta,
                             enabled: true,
+                            // The card already has horizontal padding. The
+                            // default inset takes 12px from the gap between
+                            // two full-width endpoint dates.
+                            distanceFromEdge: 0,
                           ),
                           child: Text(
                             dateFormat.format(day),

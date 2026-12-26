@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/dashboard_section.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -68,6 +69,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           bodyWeightUnit: userConfig.bodyWeightUnit,
           showActivityTracking: userConfig.showActivityTracking,
           showWaterTracking: userConfig.showWaterTracking,
+          dashboardOrder: userConfig.dashboardOrder,
           showMealMacros: userConfig.showMealMacros,
           usesRangeGauge: userConfig.usesRangeGauge,
           notificationsEnabled: userConfig.notificationsEnabled,
@@ -122,6 +124,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   Future<void> setShowWaterTracking(bool showWaterTracking) =>
       _addConfigUsecase.setConfigShowWaterTracking(showWaterTracking);
+
+  Future<void> setDashboardOrder(List<DashboardSection> order) =>
+      _addConfigUsecase.setDashboardOrder(order);
 
   Future<void> setUsesRangeGauge(bool usesRangeGauge) =>
       _addConfigUsecase.setConfigUsesRangeGauge(usesRangeGauge);

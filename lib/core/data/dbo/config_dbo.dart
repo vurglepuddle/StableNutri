@@ -144,6 +144,10 @@ class ConfigDBO extends HiveObject {
   @HiveField(45)
   bool? showWaterTracking;
 
+  // Shared display preference. Null retains the original Today layout.
+  @HiveField(46)
+  List<String>? dashboardOrder;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -180,6 +184,7 @@ class ConfigDBO extends HiveObject {
     this.weightCorridorUpperKg,
     this.usesRangeGauge,
     this.showWaterTracking,
+    this.dashboardOrder,
   });
 
   factory ConfigDBO.empty() =>
@@ -198,6 +203,7 @@ class ConfigDBO extends HiveObject {
     dailyIntakeUpperKcal: entity.dailyIntakeUpperKcal,
     weightCorridorLowerKg: entity.weightCorridorLowerKg,
     weightCorridorUpperKg: entity.weightCorridorUpperKg,
+    dashboardOrder: entity.dashboardOrder.map((s) => s.name).toList(),
   );
 
   factory ConfigDBO.fromJson(Map<String, dynamic> json) =>

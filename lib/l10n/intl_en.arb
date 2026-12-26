@@ -1630,5 +1630,11 @@
   "cyclePickRange": "Tap the first and last day. Your saved cycles are shown with a light ring.",
   "recipeTotalWeightCalculatedHelper": "Calculated from ingredients. Liquids approximated as 1 ml ≈ 1 g.",
   "recipeTotalWeightManualHelper": "Entered manually, so changing ingredients won't change it.",
-  "recipeTotalWeightUseIngredientTotalButton": "Use ingredient total"
+  "recipeTotalWeightUseIngredientTotalButton": "Use ingredient total",
+  "dashboardOrderTitle": "Arrange Today",
+  "dashboardOrderHint": "Drag a section or use the arrows. Hidden sections keep their place.",
+  "dashboardMacrosLabel": "Macronutrients",
+  "dashboardOrderSaveFailed": "Could not save the order. Please try again.",
+  "searchSourcesUnavailable": "Some food sources couldn’t be reached.",
+  "searchAllSources": "Search all"
 }

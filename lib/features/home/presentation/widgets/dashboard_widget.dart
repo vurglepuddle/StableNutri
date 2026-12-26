@@ -13,7 +13,11 @@ import 'package:percent_indicator/circular_percent_indicator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+/// The meal lists and water can now sit between these two blocks on Today.
+enum DashboardPart { both, energy, macros }
+
 class DashboardWidget extends StatefulWidget {
+  final DashboardPart part;
   final double totalKcalSupplied;
   final double totalKcalBurned;
   final double dailyIntakeLowerKcal;
@@ -27,6 +31,7 @@ class DashboardWidget extends StatefulWidget {
 
   const DashboardWidget({
     super.key,
+    this.part = DashboardPart.both,
     required this.totalKcalSupplied,
     required this.totalKcalBurned,
     required this.dailyIntakeLowerKcal,
@@ -46,6 +51,25 @@ class DashboardWidget extends StatefulWidget {
 class _DashboardWidgetState extends State<DashboardWidget> {
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = isDark ? AppPalette.dark : AppPalette.light;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Dimens.spacing16,
+        vertical: Dimens.dashboardItemGap,
+      ),
+      child: Column(
+        children: [
+          if (widget.part != DashboardPart.macros) _energy(context, palette),
+          if (widget.part == DashboardPart.both)
+            const SizedBox(height: Dimens.dashboardMacroGap),
+          if (widget.part != DashboardPart.energy) _macros(context, palette),
+        ],
+      ),
+    );
+  }
+
+  Widget _energy(BuildContext context, AppPalette palette) {
     final usesKilojoules = context.watch<EnergyUnitProvider>().usesKilojoules;
     // Both gauges read the same numbers; only the shape differs, so the
     // choice lives in a provider rather than in HomeBloc's state.
@@ -108,151 +132,137 @@ class _DashboardWidgetState extends State<DashboardWidget> {
             : s.rangeAboveRangeLabel(above),
     };
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
 
-    return Padding(
+    return AppCard(
+      width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
-        Dimens.spacing16,
-        Dimens.dashboardItemGap,
-        Dimens.spacing16,
-        Dimens.dashboardItemGap,
+        Dimens.spacing24,
+        Dimens.spacing20,
+        Dimens.spacing24,
+        Dimens.spacing24,
       ),
-      child: Column(
-        children: [
-          AppCard(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(
-              Dimens.spacing24,
-              Dimens.spacing20,
-              Dimens.spacing24,
-              Dimens.spacing24,
-            ),
-            child: usesRangeGauge
-                ? CalorieRangeBar(
-                    value: displayValue,
-                    lower: displayLower,
-                    upper: displayUpper,
-                    burned: displayBurned,
-                    unitLabel: unitLabel,
-                    statusLabel: barStatusLabel,
-                  )
-                : Column(
-                    children: [
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: Dimens.spacing16,
-                        runSpacing: Dimens.spacing4,
-                        children: [
-                          Text(rangeLabel, style: textTheme.labelMedium),
-                          Text(
-                            '${s.burnedLabel} ${displayBurned.round()} $unitLabel',
-                            style: textTheme.labelMedium,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: Dimens.spacing12),
-                      Semantics(
-                        label:
-                            '${displayValue.toInt()} $unitLabel. $rangeLabel. $statusLabel',
-                        excludeSemantics: true,
-                        child: CircularPercentIndicator(
-                          radius: 90,
-                          lineWidth: 16,
-                          percent: gaugeValue.clamp(0.0, 1.0),
-                          animation: true,
-                          // From where the arc is, not from empty, when the
-                          // day or its total changes.
-                          animateFromLastPercent: true,
-                          animationDuration: 800,
-                          curve: AppMotion.emphasized,
-                          circularStrokeCap: CircularStrokeCap.round,
-                          backgroundColor: palette.surfaceMuted,
-                          progressColor: Theme.of(context).colorScheme.primary,
-                          center: SizedBox(
-                            width: 136,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AnimatedFlipCounter(
-                                    duration: const Duration(milliseconds: 800),
-                                    curve: AppMotion.emphasized,
-                                    value: displayValue.toInt(),
-                                    // Tighter than the display ladder (1.12)
-                                    // on purpose: a lone hero numeral has no
-                                    // second line to lead against, and the
-                                    // extra leading only pushes it off-centre
-                                    // inside the gauge.
-                                    textStyle: textTheme.displaySmall?.copyWith(
-                                      height: 1,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    unitLabel,
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: palette.textMuted,
-                                    ),
-                                  ),
-                                ],
+      child: usesRangeGauge
+          ? CalorieRangeBar(
+              value: displayValue,
+              lower: displayLower,
+              upper: displayUpper,
+              burned: displayBurned,
+              unitLabel: unitLabel,
+              statusLabel: barStatusLabel,
+            )
+          : Column(
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: Dimens.spacing16,
+                  runSpacing: Dimens.spacing4,
+                  children: [
+                    Text(rangeLabel, style: textTheme.labelMedium),
+                    Text(
+                      '${s.burnedLabel} ${displayBurned.round()} $unitLabel',
+                      style: textTheme.labelMedium,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Dimens.spacing12),
+                Semantics(
+                  label:
+                      '${displayValue.toInt()} $unitLabel. $rangeLabel. $statusLabel',
+                  excludeSemantics: true,
+                  child: CircularPercentIndicator(
+                    radius: 90,
+                    lineWidth: 16,
+                    percent: gaugeValue.clamp(0.0, 1.0),
+                    animation: true,
+                    // From where the arc is, not from empty, when the
+                    // day or its total changes.
+                    animateFromLastPercent: true,
+                    animationDuration: 800,
+                    curve: AppMotion.emphasized,
+                    circularStrokeCap: CircularStrokeCap.round,
+                    backgroundColor: palette.surfaceMuted,
+                    progressColor: Theme.of(context).colorScheme.primary,
+                    center: SizedBox(
+                      width: 136,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedFlipCounter(
+                              duration: const Duration(milliseconds: 800),
+                              curve: AppMotion.emphasized,
+                              value: displayValue.toInt(),
+                              // Tighter than the display ladder (1.12)
+                              // on purpose: a lone hero numeral has no
+                              // second line to lead against, and the
+                              // extra leading only pushes it off-centre
+                              // inside the gauge.
+                              textStyle: textTheme.displaySmall?.copyWith(
+                                height: 1,
                               ),
                             ),
-                          ),
+                            const SizedBox(height: 2),
+                            Text(
+                              unitLabel,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: Dimens.spacing12),
-                      Text(
-                        statusLabel,
-                        textAlign: TextAlign.center,
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: palette.textMuted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-          ),
-          const SizedBox(height: Dimens.dashboardMacroGap),
-          Row(
-            children: [
-              Expanded(
-                child: _MacroTile(
-                  label: S.of(context).carbsLabel,
-                  intake: widget.totalCarbsIntake,
-                  goal: widget.totalCarbsGoal,
-                  color: palette.carbs,
-                  palette: palette,
                 ),
-              ),
-              const SizedBox(width: Dimens.spacing8),
-              Expanded(
-                child: _MacroTile(
-                  label: S.of(context).fatLabel,
-                  intake: widget.totalFatsIntake,
-                  goal: widget.totalFatsGoal,
-                  color: palette.fat,
-                  palette: palette,
+                const SizedBox(height: Dimens.spacing12),
+                Text(
+                  statusLabel,
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: palette.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(width: Dimens.spacing8),
-              Expanded(
-                child: _MacroTile(
-                  label: S.of(context).proteinLabel,
-                  intake: widget.totalProteinsIntake,
-                  goal: widget.totalProteinsGoal,
-                  color: palette.protein,
-                  palette: palette,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+              ],
+            ),
     );
   }
+
+  Widget _macros(BuildContext context, AppPalette palette) => Row(
+    children: [
+      Expanded(
+        child: _MacroTile(
+          label: S.of(context).carbsLabel,
+          intake: widget.totalCarbsIntake,
+          goal: widget.totalCarbsGoal,
+          color: palette.carbs,
+          palette: palette,
+        ),
+      ),
+      const SizedBox(width: Dimens.spacing8),
+      Expanded(
+        child: _MacroTile(
+          label: S.of(context).fatLabel,
+          intake: widget.totalFatsIntake,
+          goal: widget.totalFatsGoal,
+          color: palette.fat,
+          palette: palette,
+        ),
+      ),
+      const SizedBox(width: Dimens.spacing8),
+      Expanded(
+        child: _MacroTile(
+          label: S.of(context).proteinLabel,
+          intake: widget.totalProteinsIntake,
+          goal: widget.totalProteinsGoal,
+          color: palette.protein,
+          palette: palette,
+        ),
+      ),
+    ],
+  );
 }
 
 class _MacroTile extends StatelessWidget {

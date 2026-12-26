@@ -24,6 +24,7 @@ class SettingsLoadedState extends SettingsState {
   final BodyWeightUnit bodyWeightUnit;
   final bool showActivityTracking;
   final bool showWaterTracking;
+  final List<DashboardSection> dashboardOrder;
   final bool showMealMacros;
   final bool usesRangeGauge;
   final bool notificationsEnabled;
@@ -53,6 +54,7 @@ class SettingsLoadedState extends SettingsState {
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.showActivityTracking = true,
     this.showWaterTracking = true,
+    this.dashboardOrder = DashboardSection.values,
     this.showMealMacros = true,
     this.usesRangeGauge = true,
     this.notificationsEnabled = false,
@@ -84,6 +86,7 @@ class SettingsLoadedState extends SettingsState {
     bodyWeightUnit,
     showActivityTracking,
     showWaterTracking,
+    dashboardOrder,
     showMealMacros,
     usesRangeGauge,
     notificationsEnabled,

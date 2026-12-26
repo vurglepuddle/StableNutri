@@ -31,6 +31,12 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Generate localizations
         run: flutter gen-l10n
+      - name: Check for missing translations
+        run: |
+          if ! jq -e 'length == 0' l10n_untranslated.json > /dev/null; then
+            cat l10n_untranslated.json
+            exit 1
+          fi
       - name: Generate models
         id: generate
         run: dart run build_runner build

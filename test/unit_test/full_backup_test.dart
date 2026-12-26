@@ -104,7 +104,9 @@ void main() {
     );
     await db.appConfigBox.put(
       'config',
-      ConfigDBO.empty()..notificationsEnabled = true,
+      ConfigDBO.empty()
+        ..notificationsEnabled = true
+        ..dashboardOrder = ['energy', 'breakfast', 'water'],
     );
     await db.configBox.put(
       'config',
@@ -259,6 +261,11 @@ void main() {
       expect(db.configBox.get('config')!.dailyIntakeLowerKcal, 1800);
       expect(db.waterIntakeBox.get('sip')!.amountMl, 250);
       expect(db.appConfigBox.get('config')!.notificationsEnabled, isFalse);
+      expect(db.appConfigBox.get('config')!.dashboardOrder, [
+        'energy',
+        'breakfast',
+        'water',
+      ]);
       expect(CycleData.decode(db.cycleBox.get('data')!).enabled, isTrue);
       expect(
         CycleData.decode(db.cycleBox.get('data')!).reminderEnabled,

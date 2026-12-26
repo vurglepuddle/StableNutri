@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/dashboard_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -151,6 +152,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           usesImperialLengthUnits: config.usesImperialHeightUnits,
           showActivityTracking: config.showActivityTracking,
           showWaterTracking: config.showWaterTracking,
+          dashboardOrder: config.dashboardOrder,
           showMealMacros: config.showMealMacros,
           userWeightKg: user.weightKG,
           breakfastSharePct:

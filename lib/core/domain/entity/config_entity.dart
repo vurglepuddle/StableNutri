@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/dashboard_section.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 
@@ -45,6 +46,7 @@ class ConfigEntity extends Equatable {
 
   /// Water cards, history, goal and the widget tile; off hides all of them.
   final bool showWaterTracking;
+  final List<DashboardSection> dashboardOrder;
   final bool showMealMacros;
 
   /// Today's calorie gauge as a linear range bar rather than the ring.
@@ -155,6 +157,7 @@ class ConfigEntity extends Equatable {
     this.userFatGoalPct,
     this.showActivityTracking = true,
     this.showWaterTracking = true,
+    this.dashboardOrder = DashboardSection.values,
     this.showMealMacros = true,
     this.usesRangeGauge = true,
     this.notificationsEnabled = false,
@@ -259,6 +262,7 @@ class ConfigEntity extends Equatable {
     userFatGoalPct: dbo.userFatGoalPct,
     showActivityTracking: dbo.showActivityTracking ?? true,
     showWaterTracking: dbo.showWaterTracking ?? true,
+    dashboardOrder: DashboardSection.fromNames(dbo.dashboardOrder),
     showMealMacros: dbo.showMealMacros ?? true,
     usesRangeGauge: dbo.usesRangeGauge ?? true,
     notificationsEnabled: dbo.notificationsEnabled ?? false,
@@ -394,6 +398,7 @@ class ConfigEntity extends Equatable {
     userFatGoalPct,
     showActivityTracking,
     showWaterTracking,
+    dashboardOrder,
     showMealMacros,
     usesRangeGauge,
     notificationsEnabled,

@@ -37,6 +37,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/diary_day_boundary_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/dashboard_order_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/daily_intake_range_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_adjustment_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/macro_split_dialog.dart';
@@ -334,6 +335,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _settingsBloc.add(LoadSettingsEvent());
                       _homeBloc.add(LoadItemsEvent());
                     },
+                  ),
+                  _SettingsTile(
+                    identifier: 'settings-dashboard-order',
+                    palette: palette,
+                    icon: Icons.reorder_rounded,
+                    title: S.of(context).dashboardOrderTitle,
+                    showChevron: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => DashboardOrderScreen(
+                          initialOrder: state.dashboardOrder,
+                          onSave: (order) async {
+                            await _settingsBloc.setDashboardOrder(order);
+                            _settingsBloc.add(LoadSettingsEvent());
+                            _homeBloc.add(const LoadItemsEvent());
+                          },
+                        ),
+                      ),
+                    ),
                   ),
                   _SettingsSwitchTile(
                     palette: palette,

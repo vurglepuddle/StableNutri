@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/dashboard_section.dart';
 
 class ConfigRepository {
   final ConfigDataSource _configDataSource;
@@ -83,6 +84,9 @@ class ConfigRepository {
   Future<void> setConfigShowWaterTracking(bool show) async {
     await _configDataSource.setConfigShowWaterTracking(show);
   }
+
+  Future<void> setDashboardOrder(List<DashboardSection> order) =>
+      _configDataSource.setDashboardOrder(order.map((s) => s.name).toList());
 
   Future<void> setConfigUsesRangeGauge(bool usesRangeGauge) async {
     await _configDataSource.setConfigUsesRangeGauge(usesRangeGauge);

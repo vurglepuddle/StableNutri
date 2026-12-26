@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/dashboard_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
@@ -27,9 +28,14 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import '../../../../fixture/user_entity_fixtures.dart';
 
 class _Config extends Fake implements GetConfigUsecase {
+  ConfigEntity value = const ConfigEntity(
+    true,
+    true,
+    false,
+    AppThemeEntity.light,
+  );
   @override
-  Future<ConfigEntity> getConfig() async =>
-      const ConfigEntity(true, true, false, AppThemeEntity.light);
+  Future<ConfigEntity> getConfig() async => value;
 }
 
 class _Intakes extends Fake implements GetIntakeUsecase {
@@ -166,11 +172,13 @@ void main() {
   late List<HomeState> states;
   late StreamSubscription<HomeState> subscription;
   late _Water water;
+  late _Config config;
 
   setUp(() async {
     water = _Water();
+    config = _Config();
     bloc = HomeBloc(
-      _Config(),
+      config,
       _AddConfig(),
       _Intakes(),
       _DeleteIntake(),
@@ -201,6 +209,77 @@ void main() {
   Future<HomeLoadedState> nextLoaded() async =>
       await bloc.stream.firstWhere((state) => state is HomeLoadedState)
           as HomeLoadedState;
+
+  test(
+    'reordering alone updates Today, survives paging and retains hidden slots',
+    () async {
+      final initial = bloc.state as HomeLoadedState;
+      expect(initial.headerSections, [
+        DashboardSection.water,
+        DashboardSection.fasting,
+        DashboardSection.energy,
+        DashboardSection.macros,
+      ]);
+      expect(initial.pageSections, [
+        DashboardSection.breakfast,
+        DashboardSection.lunch,
+        DashboardSection.dinner,
+        DashboardSection.snack,
+        DashboardSection.activity,
+      ]);
+      final order = DashboardSection.fromNames([
+        'energy',
+        'snack',
+        'lunch',
+        'water',
+        'macros',
+      ]);
+      config.value = ConfigEntity(
+        true,
+        true,
+        false,
+        AppThemeEntity.light,
+        dashboardOrder: order,
+      );
+      final changed = nextLoaded();
+      bloc.add(const LoadItemsEvent());
+      final state = await changed;
+      expect(state.headerSections, [DashboardSection.energy]);
+      expect(state.pageSections.take(4), [
+        DashboardSection.snack,
+        DashboardSection.lunch,
+        DashboardSection.water,
+        DashboardSection.macros,
+      ]);
+      expect(state.showing(state.days.keys.first).dashboardOrder, order);
+      expect(states.whereType<HomeLoadingState>(), isEmpty);
+      config.value = ConfigEntity(
+        true,
+        true,
+        false,
+        AppThemeEntity.light,
+        dashboardOrder: order,
+        showActivityTracking: false,
+        showWaterTracking: false,
+        mealKcalSharesPct: const {
+          'breakfast': 100,
+          'lunch': 0,
+          'dinner': 0,
+          'snack': 0,
+        },
+      );
+      final hidden = nextLoaded();
+      bloc.add(const LoadItemsEvent());
+      final filtered = await hidden;
+      expect(filtered.headerSections, [
+        DashboardSection.energy,
+        DashboardSection.macros,
+        DashboardSection.fasting,
+      ]);
+      expect(filtered.pageSections, [DashboardSection.breakfast]);
+      expect(filtered.dashboardOrder, order);
+    },
+  );
 
   test(
     'a water pour refreshes a loaded dashboard without the spinner',

@@ -1359,5 +1359,11 @@
   "cyclePickRange": "İlk ve son güne dokunun. Kayıtlı döngüler soluk bir halkayla gösterilir.",
   "recipeTotalWeightCalculatedHelper": "Malzemelerden hesaplandı. Sıvılar için 1 ml ≈ 1 g kabul edilir.",
   "recipeTotalWeightManualHelper": "Elle girildi. Malzemeler değiştirildiğinde bu değer değişmez.",
-  "recipeTotalWeightUseIngredientTotalButton": "Malzeme toplamını kullan"
+  "recipeTotalWeightUseIngredientTotalButton": "Malzeme toplamını kullan",
+  "dashboardOrderTitle": "Bugün ekranını düzenle",
+  "dashboardOrderHint": "Bölümleri sürükleyin veya okları kullanın. Gizli bölümler yerlerini korur.",
+  "dashboardMacrosLabel": "Makro besinler",
+  "dashboardOrderSaveFailed": "Sıralama kaydedilemedi. Lütfen tekrar deneyin.",
+  "searchSourcesUnavailable": "Bazı besin kaynaklarına ulaşılamadı.",
+  "searchAllSources": "Tümünde ara"
 }

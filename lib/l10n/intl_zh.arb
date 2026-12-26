@@ -371,7 +371,7 @@
   "mealBrandsLabel": "品牌",
   "mealCarbsLabel": "碳水化合物",
   "mealDetailCurrentSelectionLabel": "（+{kcal} 千卡 当前选择）",
-  "mealDetailDayTotalLabel": "今日总计：{consumed} / {goal}",
+  "mealDetailDayTotalLabel": "当日总计：{consumed} / {goal}",
   "mealEnergyLabel": "能量",
   "mealFatLabel": "脂肪",
   "mealImageLabel": "添加照片",
@@ -1329,5 +1329,11 @@
   "cyclePeriodHint": "通常从开始到结束记录的天数。",
   "cycleChooseDate": "选择日期",
   "cyclePickStart": "请选择本次周期开始的日期。",
-  "cyclePickRange": "点按第一天和最后一天。已保存的周期用浅色圆环标出。"
+  "cyclePickRange": "点按第一天和最后一天。已保存的周期用浅色圆环标出。",
+  "dashboardOrderTitle": "调整“今天”的布局",
+  "dashboardOrderHint": "拖动板块或使用箭头调整顺序。隐藏的板块会保留原来的位置。",
+  "dashboardMacrosLabel": "宏量营养素",
+  "dashboardOrderSaveFailed": "无法保存顺序，请重试。",
+  "searchSourcesUnavailable": "部分食物数据库暂时无法连接。",
+  "searchAllSources": "搜索全部"
 }

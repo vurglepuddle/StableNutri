@@ -177,6 +177,16 @@ class ConfigDataSource {
     await _update((c) => c.showWaterTracking = show);
   }
 
+  Future<void> setDashboardOrder(List<String> order) async {
+    // This is a display-only change. Leave personal profile goals untouched.
+    final existing = _appBox.get(_configKey);
+    final config = existing == null
+        ? ConfigDBO.empty()
+        : ConfigDBO.fromJson(existing.toJson());
+    config.dashboardOrder = List.of(order);
+    await _appBox.put(_configKey, config);
+  }
+
   Future<void> setConfigUsesRangeGauge(bool usesRangeGauge) async {
     await _update((c) => c.usesRangeGauge = usesRangeGauge);
   }

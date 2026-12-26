@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/dashboard_section.dart';
 
 class AddConfigUsecase {
   final ConfigRepository _configRepository;
@@ -67,6 +68,9 @@ class AddConfigUsecase {
   Future<void> setConfigShowWaterTracking(bool show) async {
     await _configRepository.setConfigShowWaterTracking(show);
   }
+
+  Future<void> setDashboardOrder(List<DashboardSection> order) =>
+      _configRepository.setDashboardOrder(order);
 
   Future<void> setConfigUsesRangeGauge(bool usesRangeGauge) async {
     await _configRepository.setConfigUsesRangeGauge(usesRangeGauge);

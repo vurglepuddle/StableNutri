@@ -122,6 +122,7 @@ class HomeLoadedState extends HomeState {
   final bool usesImperialLengthUnits;
   final bool showActivityTracking; // #277
   final bool showWaterTracking;
+  final List<DashboardSection> dashboardOrder;
   final bool showMealMacros;
   final double userWeightKg;
   // #150 follow-up: per-meal share percentages. A 0% share signals that the
@@ -161,6 +162,7 @@ class HomeLoadedState extends HomeState {
     this.waterQuickAddMl = 250,
     this.showActivityTracking = true,
     this.showWaterTracking = true,
+    this.dashboardOrder = DashboardSection.values,
     this.showMealMacros = true,
   });
 
@@ -168,6 +170,25 @@ class HomeLoadedState extends HomeState {
   HomeDay get day => days[selectedDay]!;
 
   bool get isToday => selectedDay == today;
+
+  /// Visibility is independent of position. A hidden list cannot move the
+  /// day switcher above otherwise stationary cards.
+  Iterable<DashboardSection> get visibleSections => dashboardOrder.where(
+    (section) => switch (section) {
+      DashboardSection.water => showWaterTracking,
+      DashboardSection.activity => showActivityTracking,
+      DashboardSection.breakfast => breakfastSharePct > 0,
+      DashboardSection.lunch => lunchSharePct > 0,
+      DashboardSection.dinner => dinnerSharePct > 0,
+      DashboardSection.snack => snackSharePct > 0,
+      _ => true,
+    },
+  );
+
+  Iterable<DashboardSection> get headerSections =>
+      visibleSections.takeWhile((section) => !section.isList);
+  Iterable<DashboardSection> get pageSections =>
+      visibleSections.skipWhile((section) => !section.isList);
 
   /// The same state showing [newDay], which must already be in [days].
   HomeLoadedState showing(DateTime newDay) => HomeLoadedState(
@@ -192,6 +213,7 @@ class HomeLoadedState extends HomeState {
     waterQuickAddMl: waterQuickAddMl,
     showActivityTracking: showActivityTracking,
     showWaterTracking: showWaterTracking,
+    dashboardOrder: dashboardOrder,
     showMealMacros: showMealMacros,
   );
 
@@ -216,6 +238,7 @@ class HomeLoadedState extends HomeState {
     waterQuickAddMl,
     showActivityTracking,
     showWaterTracking,
+    dashboardOrder,
     showMealMacros,
   ];
 }

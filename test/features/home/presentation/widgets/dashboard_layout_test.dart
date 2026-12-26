@@ -16,12 +16,13 @@ Widget _dashboard({
   double upper = 1600,
   double supplied = 1064,
   double burned = 0,
+  bool rangeBar = true,
 }) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => EnergyUnitProvider()),
       ChangeNotifierProvider(
-        create: (_) => CalorieGaugeProvider(usesRangeGauge: true),
+        create: (_) => CalorieGaugeProvider(usesRangeGauge: rangeBar),
       ),
     ],
     child: MaterialApp(
@@ -111,6 +112,31 @@ void main() {
   });
 
   for (final scale in [1.3, 1.6, 2.0]) {
+    testWidgets('circle stays centered and readable at 320px / $scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        _dashboard(
+          textScale: scale,
+          burned: 1095,
+          supplied: 1064,
+          rangeBar: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final center = tester.getRect(find.text('kcal'));
+      expect(center.center.dx, closeTo(160, 1));
+      expect(center.width, lessThanOrEqualTo(136));
+      final status = tester.getRect(find.text('286–536 kcal left'));
+      expect(status.top, greaterThan(center.bottom));
+      expect(status.left, greaterThanOrEqualTo(0));
+      expect(status.right, lessThanOrEqualTo(320));
+    });
     testWidgets('active calorie header wraps at 320px / $scale', (
       tester,
     ) async {

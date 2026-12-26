@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/entity/dashboard_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
@@ -32,9 +33,8 @@ import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// Today, for any day. The water card and dashboard stay in place and
-/// animate to the shown day's values; below them the day's meals swipe
-/// sideways, the previous day to the left and the next to the right.
+/// Cards above the first meal or activity list stay in place and animate
+/// between dates. All subsequent sections swipe together with the day.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -153,7 +153,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _anchor = state.today;
       _pages = PageController(initialPage: _pageForDay(state.selectedDay));
     }
-    final day = state.day;
     return Stack(
       children: [
         NestedScrollView(
@@ -161,26 +160,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             SliverToBoxAdapter(
               child: Column(
                 children: [
-                  if (state.showWaterTracking)
-                    WaterCard(
-                      waterMlToday: day.waterMl,
-                      waterGoalMl: state.waterGoalMl,
-                      amountMl: state.waterQuickAddMl,
-                    ),
-                  if (state.isToday) const FastingHomeChip(),
-                  const SizedBox(height: Dimens.dashboardItemGap),
-                  DashboardWidget(
-                    totalKcalSupplied: day.totalKcalSupplied,
-                    totalKcalBurned: day.totalKcalBurned,
-                    dailyIntakeLowerKcal: day.dailyIntakeLowerKcal,
-                    dailyIntakeUpperKcal: day.dailyIntakeUpperKcal,
-                    totalCarbsIntake: day.totalCarbsIntake,
-                    totalFatsIntake: day.totalFatsIntake,
-                    totalProteinsIntake: day.totalProteinsIntake,
-                    totalCarbsGoal: day.totalCarbsGoal,
-                    totalFatsGoal: day.totalFatsGoal,
-                    totalProteinsGoal: day.totalProteinsGoal,
-                  ),
+                  for (final section in state.headerSections)
+                    _summary(section, state, state.day),
                   _DayHeader(
                     day: state.selectedDay,
                     today: state.today,
@@ -264,6 +245,54 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  Widget _summary(
+    DashboardSection section,
+    HomeLoadedState state,
+    HomeDay day,
+  ) {
+    final key = ValueKey(section);
+    switch (section) {
+      case DashboardSection.water:
+        // Water actions target the selected day. A partially visible adjacent
+        // page during a swipe is a preview and cannot accept taps.
+        return IgnorePointer(
+          key: key,
+          ignoring: state.selectedDay != day.day,
+          child: WaterCard(
+            waterMlToday: day.waterMl,
+            waterGoalMl: state.waterGoalMl,
+            amountMl: state.waterQuickAddMl,
+          ),
+        );
+      case DashboardSection.fasting:
+        return day.day == state.today
+            ? FastingHomeChip(key: key)
+            : SizedBox.shrink(key: key);
+      case DashboardSection.energy:
+      case DashboardSection.macros:
+        final energy = section == DashboardSection.energy;
+        return Padding(
+          key: key,
+          padding: EdgeInsets.only(top: energy ? Dimens.dashboardItemGap : 0),
+          child: DashboardWidget(
+            part: energy ? DashboardPart.energy : DashboardPart.macros,
+            totalKcalSupplied: day.totalKcalSupplied,
+            totalKcalBurned: day.totalKcalBurned,
+            dailyIntakeLowerKcal: day.dailyIntakeLowerKcal,
+            dailyIntakeUpperKcal: day.dailyIntakeUpperKcal,
+            totalCarbsIntake: day.totalCarbsIntake,
+            totalFatsIntake: day.totalFatsIntake,
+            totalProteinsIntake: day.totalProteinsIntake,
+            totalCarbsGoal: day.totalCarbsGoal,
+            totalFatsGoal: day.totalFatsGoal,
+            totalProteinsGoal: day.totalProteinsGoal,
+          ),
+        );
+      default:
+        throw ArgumentError.value(section);
+    }
+  }
+
   /// One day's meals and activity. Neighbours of the shown day are loaded
   /// ahead, so a swipe reveals them filled in.
   Widget _buildDayPage(
@@ -293,17 +322,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               _copyIntakeToToday(intake, type);
 
     Widget meal(
-      int sharePct,
       String title,
       IntakeTypeEntity type,
       AddMealType addMealType,
       List<IntakeEntity> intakes,
       double target,
     ) {
-      // #150 follow-up: a 0% share (e.g. OMAD sets snack to 0) hides the
-      // section entirely. Already-logged intakes still count toward totals.
-      if (sharePct <= 0) return const SizedBox.shrink();
       return IntakeVerticalList(
+        key: ValueKey(type),
         day: entryDay,
         title: title,
         listIcon: type.getIconData(),
@@ -324,8 +350,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       key: PageStorageKey(pageDay),
       padding: EdgeInsets.zero,
       children: [
-        // Empty-day guidance: point the way to the centre + rather than
-        // leaving a silent page.
         if (data.isEmpty)
           EmptyHint(
             icon: Icons.add_circle_outline_rounded,
@@ -343,49 +367,49 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               caloriesProfile: state.userCaloriesProfile,
             ),
           ),
-        meal(
-          state.breakfastSharePct,
-          s.breakfastLabel,
-          IntakeTypeEntity.breakfast,
-          AddMealType.breakfastType,
-          data.breakfastIntakeList,
-          data.breakfastKcalTarget,
-        ),
-        meal(
-          state.lunchSharePct,
-          s.lunchLabel,
-          IntakeTypeEntity.lunch,
-          AddMealType.lunchType,
-          data.lunchIntakeList,
-          data.lunchKcalTarget,
-        ),
-        meal(
-          state.dinnerSharePct,
-          s.dinnerLabel,
-          IntakeTypeEntity.dinner,
-          AddMealType.dinnerType,
-          data.dinnerIntakeList,
-          data.dinnerKcalTarget,
-        ),
-        meal(
-          state.snackSharePct,
-          s.snackLabel,
-          IntakeTypeEntity.snack,
-          AddMealType.snackType,
-          data.snackIntakeList,
-          data.snackKcalTarget,
-        ),
-        if (state.showActivityTracking)
-          ActivityVerticalList(
-            day: entryDay,
-            title: s.activityLabel,
-            userActivityList: data.userActivityList,
-            dailySteps: data.dailySteps,
-            onItemLongPressedCallback: onActivityItemLongPressed,
-            onItemTappedCallback: onActivityItemTapped,
-            onItemDragCallback: onActivityItemDrag,
-            onCopyActivityCallback: isToday ? null : _copyActivityToToday,
-          ),
+        for (final section in state.pageSections)
+          switch (section) {
+            DashboardSection.breakfast => meal(
+              s.breakfastLabel,
+              IntakeTypeEntity.breakfast,
+              AddMealType.breakfastType,
+              data.breakfastIntakeList,
+              data.breakfastKcalTarget,
+            ),
+            DashboardSection.lunch => meal(
+              s.lunchLabel,
+              IntakeTypeEntity.lunch,
+              AddMealType.lunchType,
+              data.lunchIntakeList,
+              data.lunchKcalTarget,
+            ),
+            DashboardSection.dinner => meal(
+              s.dinnerLabel,
+              IntakeTypeEntity.dinner,
+              AddMealType.dinnerType,
+              data.dinnerIntakeList,
+              data.dinnerKcalTarget,
+            ),
+            DashboardSection.snack => meal(
+              s.snackLabel,
+              IntakeTypeEntity.snack,
+              AddMealType.snackType,
+              data.snackIntakeList,
+              data.snackKcalTarget,
+            ),
+            DashboardSection.activity => ActivityVerticalList(
+              key: ValueKey(section),
+              day: entryDay,
+              title: s.activityLabel,
+              userActivityList: data.userActivityList,
+              dailySteps: data.dailySteps,
+              onItemLongPressedCallback: onActivityItemLongPressed,
+              onItemTappedCallback: onActivityItemTapped,
+              onItemDragCallback: onActivityItemDrag,
+              onCopyActivityCallback: isToday ? null : _copyActivityToToday,
+            ),
+            _ => _summary(section, state, data),
+          },
         const SizedBox(height: Dimens.spacing48),
       ],
     );

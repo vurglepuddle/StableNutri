@@ -1151,5 +1151,11 @@
   "cyclePickRange": "Нажмите на первый и последний дни. Сохранённые циклы отмечены светлым кольцом.",
   "recipeTotalWeightCalculatedHelper": "Расчёт по ингредиентам. Для жидкостей приблизительно 1 мл ≈ 1 г.",
   "recipeTotalWeightManualHelper": "Вес задан вручную и не изменится при изменении ингредиентов.",
-  "recipeTotalWeightUseIngredientTotalButton": "Использовать суммарный вес ингредиентов"
+  "recipeTotalWeightUseIngredientTotalButton": "Использовать суммарный вес ингредиентов",
+  "dashboardOrderTitle": "Порядок разделов на сегодня",
+  "dashboardOrderHint": "Перетаскивайте разделы или нажимайте стрелки. Скрытые разделы сохранят своё место.",
+  "dashboardMacrosLabel": "Макронутриенты",
+  "dashboardOrderSaveFailed": "Не удалось сохранить порядок. Попробуйте ещё раз.",
+  "searchSourcesUnavailable": "Некоторые базы продуктов недоступны.",
+  "searchAllSources": "Искать везде"
 }

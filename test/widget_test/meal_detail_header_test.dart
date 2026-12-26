@@ -292,7 +292,13 @@ void main() {
         ),
         'Just this potato',
       );
-      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.dragUntilVisible(
+        find.byType(Checkbox),
+        find.byType(ListView),
+        const Offset(0, -300),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();

@@ -1049,10 +1049,7 @@ class EditMealScreenArguments {
 }
 
 /// "Save for next time" toggle shown on the create-and-log path (#249).
-/// Defaults to off: the intake is logged today, and the user opts in here
-/// to also keep the meal as a reusable template in the custom-meal list.
-/// Leaving it off is the right call for one-off entries like a friend's
-/// homemade dish or a restaurant meal that won't come back round.
+/// Defaults to saving a template. Untick for a one-off meal or correction.
 class _SaveForLaterField extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;

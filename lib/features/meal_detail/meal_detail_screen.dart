@@ -429,8 +429,7 @@ class _MealDetailScreenState extends State<MealDetailScreen>
             ),
           ),
           actions: [
-            // The rescue toggle is off this toolbar for now: it crowded the
-            // title. Its new place is still to be decided.
+            // Keep the rescue toggle in the Library to leave room for the title.
             if (meal.source != MealSourceEntity.recipe) ...[
               IconButton(
                 tooltip: meal.isFavorite

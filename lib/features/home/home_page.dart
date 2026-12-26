@@ -367,7 +367,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               caloriesProfile: state.userCaloriesProfile,
             ),
           ),
-        for (final section in state.pageSections)
+        for (final section in state.pageSectionsFor(data))
           switch (section) {
             DashboardSection.breakfast => meal(
               s.breakfastLabel,

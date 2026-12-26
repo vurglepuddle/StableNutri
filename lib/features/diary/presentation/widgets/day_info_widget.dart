@@ -44,9 +44,7 @@ class DayInfoWidget extends StatefulWidget {
   final double lunchKcalTarget;
   final double dinnerKcalTarget;
   final double snackKcalTarget;
-  // #150 follow-up: per-meal share percentages. A 0% share hides the section
-  // entirely — useful for OMAD / two-meal users who don't want an empty meal
-  // slot they've explicitly opted out of staring back at them.
+  // Hide only empty zero-share meals. Older entries must remain editable.
   final int breakfastSharePct;
   final int lunchSharePct;
   final int dinnerSharePct;
@@ -317,11 +315,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                       ),
               ),
             ],
-            // #150 follow-up: a 0% share hides the section entirely so OMAD
-            // users (and anyone else who's set a meal slot to 0%) don't see
-            // a meal type they explicitly opted out of. Logged intakes for a
-            // hidden section still count toward the day's totals.
-            if (widget.breakfastSharePct > 0)
+            // Keep logged foods accessible even if the meal plan changes.
+            if (widget.breakfastSharePct > 0 ||
+                widget.breakfastIntake.isNotEmpty)
               IntakeVerticalList(
                 day: widget.selectedDay,
                 title: S.of(context).breakfastLabel,
@@ -345,7 +341,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onSortTypeChanged: (sort) =>
                     _setSortFor(IntakeTypeEntity.breakfast, sort),
               ),
-            if (widget.lunchSharePct > 0)
+            if (widget.lunchSharePct > 0 || widget.lunchIntake.isNotEmpty)
               IntakeVerticalList(
                 day: widget.selectedDay,
                 title: S.of(context).lunchLabel,
@@ -369,7 +365,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onSortTypeChanged: (sort) =>
                     _setSortFor(IntakeTypeEntity.lunch, sort),
               ),
-            if (widget.dinnerSharePct > 0)
+            if (widget.dinnerSharePct > 0 || widget.dinnerIntake.isNotEmpty)
               IntakeVerticalList(
                 day: widget.selectedDay,
                 title: S.of(context).dinnerLabel,
@@ -392,7 +388,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onSortTypeChanged: (sort) =>
                     _setSortFor(IntakeTypeEntity.dinner, sort),
               ),
-            if (widget.snackSharePct > 0)
+            if (widget.snackSharePct > 0 || widget.snackIntake.isNotEmpty)
               IntakeVerticalList(
                 day: widget.selectedDay,
                 title: S.of(context).snackLabel,

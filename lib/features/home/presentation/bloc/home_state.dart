@@ -125,10 +125,8 @@ class HomeLoadedState extends HomeState {
   final List<DashboardSection> dashboardOrder;
   final bool showMealMacros;
   final double userWeightKg;
-  // #150 follow-up: per-meal share percentages. A 0% share signals that the
-  // user has explicitly opted out of seeing that meal section (e.g. OMAD has
-  // 0% snack), so the section is hidden entirely rather than showing an empty
-  // header with a 0-kcal target.
+  // A zero share hides an empty slot. Logged entries must remain reachable
+  // on the days where they contribute to the calorie total.
   final int breakfastSharePct;
   final int lunchSharePct;
   final int dinnerSharePct;
@@ -173,22 +171,33 @@ class HomeLoadedState extends HomeState {
 
   /// Visibility is independent of position. A hidden list cannot move the
   /// day switcher above otherwise stationary cards.
-  Iterable<DashboardSection> get visibleSections => dashboardOrder.where(
-    (section) => switch (section) {
-      DashboardSection.water => showWaterTracking,
-      DashboardSection.activity => showActivityTracking,
-      DashboardSection.breakfast => breakfastSharePct > 0,
-      DashboardSection.lunch => lunchSharePct > 0,
-      DashboardSection.dinner => dinnerSharePct > 0,
-      DashboardSection.snack => snackSharePct > 0,
-      _ => true,
-    },
-  );
+  Iterable<DashboardSection> _visibleSections(HomeDay data) =>
+      dashboardOrder.where(
+        (section) => switch (section) {
+          DashboardSection.water => showWaterTracking,
+          DashboardSection.activity => showActivityTracking,
+          DashboardSection.breakfast =>
+            breakfastSharePct > 0 || data.breakfastIntakeList.isNotEmpty,
+          DashboardSection.lunch =>
+            lunchSharePct > 0 || data.lunchIntakeList.isNotEmpty,
+          DashboardSection.dinner =>
+            dinnerSharePct > 0 || data.dinnerIntakeList.isNotEmpty,
+          DashboardSection.snack =>
+            snackSharePct > 0 || data.snackIntakeList.isNotEmpty,
+          _ => true,
+        },
+      );
 
   Iterable<DashboardSection> get headerSections =>
-      visibleSections.takeWhile((section) => !section.isList);
-  Iterable<DashboardSection> get pageSections =>
-      visibleSections.skipWhile((section) => !section.isList);
+      _visibleSections(day).takeWhile((section) => !section.isList);
+  Iterable<DashboardSection> get pageSections => pageSectionsFor(day);
+
+  Iterable<DashboardSection> pageSectionsFor(HomeDay data) {
+    // Adjacent pages share the selected day's header while swiping. Check
+    // zero-share contents against the page being built, not its neighbour.
+    final header = headerSections.toSet();
+    return _visibleSections(data).where((section) => !header.contains(section));
+  }
 
   /// The same state showing [newDay], which must already be in [days].
   HomeLoadedState showing(DateTime newDay) => HomeLoadedState(

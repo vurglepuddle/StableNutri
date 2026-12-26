@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/dashboard_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
@@ -25,6 +26,7 @@ import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 
+import '../../../../fixture/meal_entity_fixtures.dart';
 import '../../../../fixture/user_entity_fixtures.dart';
 
 class _Config extends Fake implements GetConfigUsecase {
@@ -39,6 +41,7 @@ class _Config extends Fake implements GetConfigUsecase {
 }
 
 class _Intakes extends Fake implements GetIntakeUsecase {
+  final lunch = <DateTime, List<IntakeEntity>>{};
   @override
   Future<List<IntakeEntity>> getBreakfastIntakeByDay(
     DateTime day, {
@@ -51,7 +54,7 @@ class _Intakes extends Fake implements GetIntakeUsecase {
     DateTime day, {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
-  }) async => [];
+  }) async => lunch[day] ?? [];
 
   @override
   Future<List<IntakeEntity>> getDinnerIntakeByDay(
@@ -173,14 +176,16 @@ void main() {
   late StreamSubscription<HomeState> subscription;
   late _Water water;
   late _Config config;
+  late _Intakes intakes;
 
   setUp(() async {
     water = _Water();
     config = _Config();
+    intakes = _Intakes();
     bloc = HomeBloc(
       config,
       _AddConfig(),
-      _Intakes(),
+      intakes,
       _DeleteIntake(),
       _UpdateIntake(),
       _Activities(),
@@ -278,6 +283,47 @@ void main() {
       ]);
       expect(filtered.pageSections, [DashboardSection.breakfast]);
       expect(filtered.dashboardOrder, order);
+    },
+  );
+
+  test(
+    'zero-share foods remain visible only on the day they count toward',
+    () async {
+      final today = (bloc.state as HomeLoadedState).today;
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      final item = IntakeEntity(
+        id: 'lunch',
+        unit: 'g',
+        amount: 100,
+        type: IntakeTypeEntity.lunch,
+        dateTime: yesterday,
+        meal: MealEntityFixtures.mealOne,
+      );
+      intakes.lunch[yesterday] = [item];
+      config.value = const ConfigEntity(
+        true,
+        true,
+        false,
+        AppThemeEntity.light,
+        mealKcalSharesPct: {
+          'breakfast': 0,
+          'lunch': 0,
+          'dinner': 100,
+          'snack': 0,
+        },
+      );
+      final refreshed = nextLoaded();
+      bloc.add(const LoadItemsEvent());
+      final state = await refreshed;
+      expect(state.pageSections, isNot(contains(DashboardSection.lunch)));
+      expect(
+        state.pageSectionsFor(state.days[yesterday]!),
+        contains(DashboardSection.lunch),
+      );
+      final previous = state.showing(yesterday);
+      expect(previous.pageSections, contains(DashboardSection.lunch));
+      expect(previous.day.totalKcalSupplied, item.totalKcal);
+      expect(previous.day.lunchKcalTarget, 0);
     },
   );
 

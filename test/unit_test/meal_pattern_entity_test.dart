@@ -82,11 +82,8 @@ void main() {
   });
 
   group('Meal section visibility based on share%', () {
-    // The diary day view and home page both hide a meal section when its
-    // share is 0% — the user has explicitly opted out of seeing it (OMAD
-    // is the canonical case). These tests mirror the `if (sharePct > 0)`
-    // guards in day_info_widget.dart and home_page.dart so a regression
-    // is caught even without running the widget tree.
+    // These cases describe an empty diary. HomeBloc also covers the case
+    // where a logged food keeps an otherwise hidden slot accessible.
 
     bool isSectionVisible(int sharePct) => sharePct > 0;
 

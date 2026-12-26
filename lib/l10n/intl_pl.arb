@@ -218,19 +218,6 @@
   "customMealBarcodeInvalid": "Kod kreskowy musi mieć od 8 do 14 cyfr",
   "customMealBarcodeLabel": "Kod kreskowy",
   "customMealBarcodeScanButton": "Skanuj kod kreskowy",
-  "customMealFormAdvanced": "Zaawansowany",
-  "customMealFormAdvancedHelp": "Ustaw rozmiary i wartości na 100 g/ml dla dokładnego przeliczenia.",
-  "customMealFormModeLabel": "Widok formularza",
-  "customMealFormSimple": "Prosty",
-  "customMealFormSimpleHelp": "Wpisz wartości dla jednej porcji.",
-  "customMealFormSimpleFieldHelper": "{unit} w jednej porcji",
-  "@customMealFormSimpleFieldHelper": {
-    "placeholders": {
-      "unit": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsDeleteConfirmContent": "Wszystkie wpisy w dzienniku używające tego posiłku zostaną również usunięte.",
   "customMealsDeleteConfirmTitle": "Usunąć własny posiłek?",
   "customMealsEmptyLabel": "Brak zapisanych własnych posiłków.",
@@ -287,7 +274,7 @@
   "downloadSampleJsonAction": "Przykładowe posiłki (json)",
   "downloadSampleRecipesCsvAction": "Przykładowe przepisy (csv)",
   "downloadSampleRecipesJsonAction": "Przykładowe przepisy (json)",
-  "duplicateMealDialogContent": "Ten produkt został już dziś dodany do tego posiłku. Dodać ponownie?",
+  "duplicateMealDialogContent": "Ten produkt został już dodany do tego posiłku. Dodać ponownie?",
   "duplicateRecipeLabel": "Duplikuj",
   "duplicateRecipeNameSuffix": "(kopia)",
   "editItemDialogTitle": "Edytuj pozycję",
@@ -1047,5 +1034,18 @@
   "homeNextDayTooltip": "Następny dzień",
   "homeYesterdayLabel": "Wczoraj",
   "homeTomorrowLabel": "Jutro",
-  "homeBackToTodayLabel": "Wróć do dziś"
+  "homeBackToTodayLabel": "Wróć do dziś",
+  "onboardingImplausibleTitle": "Sprawdź tę wartość",
+  "onboardingImplausibleChange": "Zmień",
+  "onboardingImplausibleKeep": "Zachowaj",
+  "onboardingImplausibleHeightBody": "{value} to nietypowy wzrost. Zachować?",
+  "onboardingImplausibleWeightBody": "{value} to nietypowa waga. Zachować?",
+  "onboardingHealthyRangeApply": "Użyj {weight}",
+  "onboardingFoodSourcesEnabledCount": "Włączone: {enabled} z {total}",
+  "onboardingGoalSuggestedBadge": "Sugerowane",
+  "onboardingGoalSuggestionTarget": "Na podstawie podanej wagi docelowej.",
+  "onboardingBlockedActivitySnack": "Wybierz poziom aktywności, aby kontynuować",
+  "onboardingBlockedGoalSnack": "Wybierz swój cel wagowy, aby kontynuować",
+  "onboardingBlockedOverviewSnack": "Brakuje niektórych danych. Wróć i uzupełnij poprzednie kroki.",
+  "onboardingBlockedProfileSnack": "Wybierz płeć i podaj datę urodzenia, aby kontynuować"
 }

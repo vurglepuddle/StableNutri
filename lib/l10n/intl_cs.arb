@@ -218,19 +218,6 @@
   "customMealBarcodeInvalid": "Čárový kód musí mít 8 až 14 číslic",
   "customMealBarcodeLabel": "Čárový kód",
   "customMealBarcodeScanButton": "Naskenovat čárový kód",
-  "customMealFormAdvanced": "Pokročilý",
-  "customMealFormAdvancedHelp": "Zadejte velikosti a hodnoty na 100 g/ml pro přesné škálování.",
-  "customMealFormModeLabel": "Zobrazení formuláře",
-  "customMealFormSimple": "Jednoduchý",
-  "customMealFormSimpleHelp": "Zadejte hodnoty pro jednu porci.",
-  "customMealFormSimpleFieldHelper": "{unit} v jedné porci",
-  "@customMealFormSimpleFieldHelper": {
-    "placeholders": {
-      "unit": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsDeleteConfirmContent": "Všechny záznamy v deníku používající toto jídlo budou také odstraněny.",
   "customMealsDeleteConfirmTitle": "Smazat vlastní jídlo?",
   "customMealsEmptyLabel": "Zatím žádná vlastní jídla uložena.",
@@ -287,7 +274,7 @@
   "downloadSampleJsonAction": "Vzorová jídla (json)",
   "downloadSampleRecipesCsvAction": "Vzorové recepty (csv)",
   "downloadSampleRecipesJsonAction": "Vzorové recepty (json)",
-  "duplicateMealDialogContent": "Tato potravina už byla dnes přidána k tomuto jídlu. Přidat ji znovu?",
+  "duplicateMealDialogContent": "Tato potravina už byla přidána k tomuto jídlu. Přidat ji znovu?",
   "duplicateRecipeLabel": "Duplikovat",
   "duplicateRecipeNameSuffix": "(kopie)",
   "editItemDialogTitle": "Upravit záznam",
@@ -1047,5 +1034,18 @@
   "homeNextDayTooltip": "Další den",
   "homeYesterdayLabel": "Včera",
   "homeTomorrowLabel": "Zítra",
-  "homeBackToTodayLabel": "Zpět na dnešek"
+  "homeBackToTodayLabel": "Zpět na dnešek",
+  "onboardingImplausibleTitle": "Zkontrolujte tuto hodnotu",
+  "onboardingImplausibleChange": "Změnit",
+  "onboardingImplausibleKeep": "Ponechat",
+  "onboardingImplausibleHeightBody": "{value} je neobvyklá výška. Ponechat?",
+  "onboardingImplausibleWeightBody": "{value} je neobvyklá hmotnost. Ponechat?",
+  "onboardingHealthyRangeApply": "Použít {weight}",
+  "onboardingFoodSourcesEnabledCount": "Aktivní: {enabled} z {total}",
+  "onboardingGoalSuggestedBadge": "Doporučeno",
+  "onboardingGoalSuggestionTarget": "Podle cílové hmotnosti, kterou jste zadali.",
+  "onboardingBlockedActivitySnack": "Pro pokračování vyberte svou úroveň aktivity",
+  "onboardingBlockedGoalSnack": "Pro pokračování vyberte svůj váhový cíl",
+  "onboardingBlockedOverviewSnack": "Některé údaje chybí. Vraťte se a dokončete předchozí kroky.",
+  "onboardingBlockedProfileSnack": "Pro pokračování vyberte pohlaví a zadejte datum narození"
 }

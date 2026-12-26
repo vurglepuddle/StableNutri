@@ -266,19 +266,6 @@
   "customMealBarcodeInvalid": "Čiarový kód musí mať 8 až 14 číslic",
   "customMealBarcodeLabel": "Čiarový kód",
   "customMealBarcodeScanButton": "Naskenovať kód",
-  "customMealFormAdvanced": "Pokročilý",
-  "customMealFormAdvancedHelp": "Nastavte veľkosti a hodnoty na 100, aby ste mohli presne škálovať.",
-  "customMealFormModeLabel": "Režim zadávania",
-  "customMealFormSimple": "Jednoduchý",
-  "customMealFormSimpleHelp": "Zadajte celkové hodnoty pre jednu porciu.",
-  "customMealFormSimpleFieldHelper": "{unit} v jednej porcii",
-  "@customMealFormSimpleFieldHelper": {
-    "placeholders": {
-      "unit": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsDeleteConfirmContent": "Všetky záznamy v denníku, ktoré používajú toto jedlo, budú tiež odstránené.",
   "customMealsDeleteConfirmTitle": "Zmazať vlastné jedlo?",
   "customMealsEmptyLabel": "Zatiaľ nie sú uložené žiadne vlastné jedlá.",
@@ -335,7 +322,7 @@
   "downloadSampleJsonAction": "Vzorové jedlá (json)",
   "downloadSampleRecipesCsvAction": "Vzorové recepty (csv)",
   "downloadSampleRecipesJsonAction": "Vzorové recepty (json)",
-  "duplicateMealDialogContent": "Toto jedlo už bolo dnes pridané. Pridať ho znova?",
+  "duplicateMealDialogContent": "Toto jedlo už bolo pridané. Pridať ho znova?",
   "duplicateRecipeLabel": "Duplikovať",
   "duplicateRecipeNameSuffix": "(kópia)",
   "editItemDialogTitle": "Upraviť položku",
@@ -1078,5 +1065,18 @@
   "homeNextDayTooltip": "Nasledujúci deň",
   "homeYesterdayLabel": "Včera",
   "homeTomorrowLabel": "Zajtra",
-  "homeBackToTodayLabel": "Späť na dnešok"
+  "homeBackToTodayLabel": "Späť na dnešok",
+  "onboardingImplausibleTitle": "Skontrolujte túto hodnotu",
+  "onboardingImplausibleChange": "Zmeniť",
+  "onboardingImplausibleKeep": "Ponechať",
+  "onboardingImplausibleHeightBody": "{value} je nezvyčajná výška. Ponechať?",
+  "onboardingImplausibleWeightBody": "{value} je nezvyčajná hmotnosť. Ponechať?",
+  "onboardingHealthyRangeApply": "Použiť {weight}",
+  "onboardingFoodSourcesEnabledCount": "Aktívne: {enabled} z {total}",
+  "onboardingGoalSuggestedBadge": "Odporúčané",
+  "onboardingGoalSuggestionTarget": "Podľa cieľovej hmotnosti, ktorú ste zadali.",
+  "onboardingBlockedActivitySnack": "Pre pokračovanie vyberte svoju úroveň aktivity",
+  "onboardingBlockedGoalSnack": "Pre pokračovanie vyberte svoj hmotnostný cieľ",
+  "onboardingBlockedOverviewSnack": "Niektoré údaje chýbajú. Vráťte sa a dokončite predchádzajúce kroky.",
+  "onboardingBlockedProfileSnack": "Pre pokračovanie vyberte pohlavie a zadajte dátum narodenia"
 }

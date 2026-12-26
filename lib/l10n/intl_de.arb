@@ -249,19 +249,6 @@
   "customMealBarcodeInvalid": "Der Barcode muss 8 bis 14 Ziffern haben",
   "customMealBarcodeLabel": "Barcode",
   "customMealBarcodeScanButton": "Barcode scannen",
-  "customMealFormAdvanced": "Erweitert",
-  "customMealFormAdvancedHelp": "Größen und Werte pro 100 für genaue Skalierung festlegen.",
-  "customMealFormModeLabel": "Formularansicht",
-  "customMealFormSimple": "Einfach",
-  "customMealFormSimpleHelp": "Gib die Gesamtwerte für eine Portion ein.",
-  "customMealFormSimpleFieldHelper": "{unit} pro Portion",
-  "@customMealFormSimpleFieldHelper": {
-    "placeholders": {
-      "unit": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsDeleteConfirmContent": "Alle Tagebucheinträge, die diese Mahlzeit verwenden, werden ebenfalls entfernt.",
   "customMealsDeleteConfirmTitle": "Eigene Mahlzeit löschen?",
   "customMealsEmptyLabel": "Noch keine eigenen Mahlzeiten gespeichert.",
@@ -318,7 +305,7 @@
   "downloadSampleJsonAction": "Beispiel-Mahlzeiten (json)",
   "downloadSampleRecipesCsvAction": "Beispiel-Rezepte (csv)",
   "downloadSampleRecipesJsonAction": "Beispiel-Rezepte (json)",
-  "duplicateMealDialogContent": "Dieses Lebensmittel wurde heute bereits zu dieser Mahlzeit hinzugefügt. Erneut hinzufügen?",
+  "duplicateMealDialogContent": "Dieses Lebensmittel wurde bereits zu dieser Mahlzeit hinzugefügt. Erneut hinzufügen?",
   "duplicateRecipeLabel": "Duplizieren",
   "duplicateRecipeNameSuffix": "(Kopie)",
   "editItemDialogTitle": "Eintrag aktualisieren",
@@ -1078,5 +1065,18 @@
   "homeNextDayTooltip": "Nächster Tag",
   "homeYesterdayLabel": "Gestern",
   "homeTomorrowLabel": "Morgen",
-  "homeBackToTodayLabel": "Zurück zu heute"
+  "homeBackToTodayLabel": "Zurück zu heute",
+  "onboardingImplausibleTitle": "Wert bitte prüfen",
+  "onboardingImplausibleChange": "Ändern",
+  "onboardingImplausibleKeep": "Beibehalten",
+  "onboardingImplausibleHeightBody": "{value} ist eine ungewöhnliche Größe. Beibehalten?",
+  "onboardingImplausibleWeightBody": "{value} ist ein ungewöhnliches Gewicht. Beibehalten?",
+  "onboardingHealthyRangeApply": "{weight} übernehmen",
+  "onboardingFoodSourcesEnabledCount": "{enabled} von {total} aktiviert",
+  "onboardingGoalSuggestedBadge": "Vorschlag",
+  "onboardingGoalSuggestionTarget": "Basierend auf Ihrem eingegebenen Zielgewicht.",
+  "onboardingBlockedActivitySnack": "Wählen Sie Ihr Aktivitätsniveau, um fortzufahren",
+  "onboardingBlockedGoalSnack": "Wählen Sie Ihr Gewichtsziel, um fortzufahren",
+  "onboardingBlockedOverviewSnack": "Es fehlen noch Angaben. Gehen Sie zurück und vervollständigen Sie die vorherigen Schritte.",
+  "onboardingBlockedProfileSnack": "Wählen Sie Ihr Geschlecht und geben Sie Ihren Geburtstag ein, um fortzufahren"
 }

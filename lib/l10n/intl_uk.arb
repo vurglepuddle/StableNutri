@@ -218,19 +218,6 @@
   "customMealBarcodeInvalid": "Штрих-код має містити від 8 до 14 цифр",
   "customMealBarcodeLabel": "Штрих-код",
   "customMealBarcodeScanButton": "Сканувати штрих-код",
-  "customMealFormAdvanced": "Розширений",
-  "customMealFormAdvancedHelp": "Вкажіть розміри і значення на 100 г/мл для точного перерахунку.",
-  "customMealFormModeLabel": "Вигляд форми",
-  "customMealFormSimple": "Простий",
-  "customMealFormSimpleHelp": "Введіть значення для однієї порції.",
-  "customMealFormSimpleFieldHelper": "{unit} в одній порції",
-  "@customMealFormSimpleFieldHelper": {
-    "placeholders": {
-      "unit": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsDeleteConfirmContent": "Усі записи в щоденнику, що використовують цю страву, також буде видалено.",
   "customMealsDeleteConfirmTitle": "Видалити власну страву?",
   "customMealsEmptyLabel": "Ще немає збережених власних страв.",
@@ -287,7 +274,7 @@
   "downloadSampleJsonAction": "Зразкові страви (json)",
   "downloadSampleRecipesCsvAction": "Зразкові рецепти (csv)",
   "downloadSampleRecipesJsonAction": "Зразкові рецепти (json)",
-  "duplicateMealDialogContent": "Цю їжу вже додано до цього прийому їжі сьогодні. Додати ще раз?",
+  "duplicateMealDialogContent": "Цю їжу вже додано до цього прийому їжі. Додати ще раз?",
   "duplicateRecipeLabel": "Дублювати",
   "duplicateRecipeNameSuffix": "(копія)",
   "editItemDialogTitle": "Редагувати елемент",
@@ -1047,5 +1034,18 @@
   "homeNextDayTooltip": "Наступний день",
   "homeYesterdayLabel": "Учора",
   "homeTomorrowLabel": "Завтра",
-  "homeBackToTodayLabel": "Повернутися до сьогодні"
+  "homeBackToTodayLabel": "Повернутися до сьогодні",
+  "onboardingImplausibleTitle": "Перевірте це значення",
+  "onboardingImplausibleChange": "Змінити",
+  "onboardingImplausibleKeep": "Залишити",
+  "onboardingImplausibleHeightBody": "{value} — незвичний зріст. Залишити?",
+  "onboardingImplausibleWeightBody": "{value} — незвична вага. Залишити?",
+  "onboardingHealthyRangeApply": "Використати {weight}",
+  "onboardingFoodSourcesEnabledCount": "Увімкнено: {enabled} з {total}",
+  "onboardingGoalSuggestedBadge": "Рекомендовано",
+  "onboardingGoalSuggestionTarget": "На основі введеної цільової ваги.",
+  "onboardingBlockedActivitySnack": "Виберіть рівень активності, щоб продовжити",
+  "onboardingBlockedGoalSnack": "Виберіть свою вагову ціль, щоб продовжити",
+  "onboardingBlockedOverviewSnack": "Деяких даних бракує. Поверніться та завершіть попередні кроки.",
+  "onboardingBlockedProfileSnack": "Виберіть стать і вкажіть дату народження, щоб продовжити"
 }

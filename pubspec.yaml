@@ -126,35 +126,6 @@ flutter:
     - family: CustomIcons
       fonts:
       - asset: fonts/CustomIcons.ttf
-    - family: Poppins
-      fonts:
-      - asset: fonts/Poppins-Black.ttf
-      - asset: fonts/Poppins-BlackItalic.ttf
-        style: italic
-      - asset: fonts/Poppins-Bold.ttf
-      - asset: fonts/Poppins-BoldItalic.ttf
-        style: italic
-      - asset: fonts/Poppins-ExtraBold.ttf
-      - asset: fonts/Poppins-ExtraBoldItalic.ttf
-        style: italic
-      - asset: fonts/Poppins-ExtraLight.ttf
-      - asset: fonts/Poppins-ExtraLightItalic.ttf
-        style: italic
-      - asset: fonts/Poppins-Italic.ttf
-        style: italic
-      - asset: fonts/Poppins-Light.ttf
-      - asset: fonts/Poppins-LightItalic.ttf
-        style: italic
-      - asset: fonts/Poppins-Medium.ttf
-      - asset: fonts/Poppins-MediumItalic.ttf
-        style: italic
-      - asset: fonts/Poppins-Regular.ttf
-      - asset: fonts/Poppins-SemiBold.ttf
-      - asset: fonts/Poppins-SemiBoldItalic.ttf
-        style: italic
-      - asset: fonts/Poppins-Thin.ttf
-      - asset: fonts/Poppins-ThinItalic.ttf
-        style: italic
     - family: Commissioner
       fonts:
       - asset: fonts/Commissioner-Thin.ttf
@@ -175,9 +146,3 @@ flutter:
         weight: 800
       - asset: fonts/Commissioner-Black.ttf
         weight: 900
-    - family: Fredoka
-      fonts:
-      - asset: fonts/Fredoka.ttf
-    - family: Nunito
-      fonts:
-      - asset: fonts/Nunito.ttf

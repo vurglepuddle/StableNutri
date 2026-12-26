@@ -1,3 +1,14 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/presentation/main_navigation.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
+import 'package:opennutritracker/generated/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
@@ -20,10 +31,28 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
-/// Records the (start, end) ranges it is asked for so the bloc's date-window
-/// arithmetic can be asserted, and returns a canned list. The bloc calls this
-/// twice per load — first for the selected window, then for the prior week —
-/// so [rangeCalls] holds both in order.
+import '../fixture/meal_entity_fixtures.dart';
+
+class _Intakes extends Fake implements IntakeRepository {
+  final entries = <IntakeDBO>[];
+
+  void log(DateTime dateTime) {
+    entries.add(
+      IntakeDBO(
+        id: entries.length.toString(),
+        unit: 'g',
+        amount: 30,
+        type: IntakeTypeDBO.snack,
+        meal: MealDBO.fromMealEntity(MealEntityFixtures.mealOne),
+        dateTime: dateTime,
+      ),
+    );
+  }
+
+  @override
+  Future<List<IntakeDBO>> getAllIntakesDBO() async => entries;
+}
+
 class _FakeGetTrackedDayUsecase implements GetTrackedDayUsecase {
   final List<({DateTime start, DateTime end})> rangeCalls = [];
   List<TrackedDayEntity> result = [];
@@ -156,16 +185,6 @@ void main() {
     999,
     999,
   );
-  final endOfPriorWeek = DateTime(
-    now.year,
-    now.month,
-    now.day - 7,
-    23,
-    59,
-    59,
-    999,
-    999,
-  );
 
   group('TrendsBloc', () {
     late _FakeGetTrackedDayUsecase trackedDay;
@@ -175,6 +194,7 @@ void main() {
     late _FakeGetWaterIntakeUsecase water;
     late _FakeGetBodyMeasurementLogUsecase measurements;
     late TrendsBloc bloc;
+    late _Intakes intakes;
 
     setUp(() {
       trackedDay = _FakeGetTrackedDayUsecase();
@@ -183,6 +203,7 @@ void main() {
       config = _FakeGetConfigUsecase();
       water = _FakeGetWaterIntakeUsecase();
       measurements = _FakeGetBodyMeasurementLogUsecase();
+      intakes = _Intakes();
       bloc = TrendsBloc(
         trackedDay,
         weightLog,
@@ -190,6 +211,7 @@ void main() {
         config,
         water,
         measurements,
+        intakeRepository: intakes,
       );
     });
 
@@ -216,21 +238,112 @@ void main() {
       expect((emitted.last as TrendsLoaded).rangeDays, 7);
     });
 
-    test(
-      '7-day window spans today-6..today, prior week today-13..today-7',
-      () async {
-        await load(const LoadTrendsEvent());
-        // First call is the selected window, second is the prior week.
-        expect(
-          trackedDay.rangeCalls.first.start,
-          CalendarDayCalc.addDays(today, -6),
+    test('7-day calorie window spans today-6 through today', () async {
+      await load(const LoadTrendsEvent());
+      expect(
+        trackedDay.rangeCalls.single.start,
+        CalendarDayCalc.addDays(today, -6),
+      );
+      expect(trackedDay.rangeCalls.single.end, endOfToday);
+    });
+
+    test('food streak ignores chart range and calorie ratings', () async {
+      final clock = DayBoundaryCalc.clock;
+      addTearDown(() => DayBoundaryCalc.clock = clock);
+      DayBoundaryCalc.clock = () => DateTime(2026, 1, 4, 12);
+      config.offsetMinutes = 270;
+      for (var i = 3; i <= 120; i++) {
+        intakes.log(DateTime(2026, 1, 4 - i));
+      }
+      intakes.log(DateTime(2026, 1, 3, 4, 29)); // Jan 2
+      intakes.log(DateTime(2026, 1, 3, 4, 30)); // Jan 3
+      intakes.log(DateTime(2026, 1, 3, 22)); // still Jan 3
+      trackedDay.result = [
+        TrackedDayEntity(
+          day: DateTime(2026, 1, 4),
+          calorieGoal: 2000,
+          caloriesTracked: 2000,
+        ),
+      ];
+      water.result = [
+        WaterIntakeEntity(
+          id: 'sip',
+          dateTime: DateTime(2026, 1, 4, 8),
+          amountMl: 250,
+        ),
+      ];
+      weightLog.result = [_wl(DateTime(2026, 1, 4), 75)];
+      measurements.result = [
+        BodyMeasurementLogEntity(date: DateTime(2026, 1, 4), waistCm: 80),
+      ];
+      for (final range in [7, 30, 90, 0]) {
+        final result = await load(LoadTrendsEvent(rangeDays: range));
+        final state = result.last as TrendsLoaded;
+        expect(state.foodStreak, (current: 120, longest: 120, weekDelta: -1));
+        expect(state.weeklyNutrients!.loggedDays, 6);
+      }
+      intakes.log(DateTime(2026, 1, 4, 9));
+      final state = (await load(const LoadTrendsEvent())).last as TrendsLoaded;
+      expect(state.foodStreak, (current: 121, longest: 121, weekDelta: 0));
+    });
+
+    testWidgets(
+      'a mounted Trends tab sees new and deleted foods and midnight',
+      (tester) async {
+        final clock = DayBoundaryCalc.clock;
+        addTearDown(() => DayBoundaryCalc.clock = clock);
+        var now = DateTime(2026, 12, 25, 23, 59, 56);
+        DayBoundaryCalc.clock = () => now;
+        locator.registerSingleton<TrendsBloc>(bloc);
+        addTearDown(() async {
+          await locator.unregister<TrendsBloc>();
+        });
+        final tab = ValueNotifier(MainDestination.trends);
+        addTearDown(tab.dispose);
+        intakes.log(DateTime(2026, 12, 24, 12));
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [S.delegate],
+            supportedLocales: S.supportedLocales,
+            home: Scaffold(
+              body: ValueListenableBuilder<MainDestination>(
+                valueListenable: tab,
+                builder: (context, destination, child) => MainNavigationScope(
+                  selectedDestination: destination,
+                  selectDestination: (value) => tab.value = value,
+                  child: child!,
+                ),
+                child: ChangeNotifierProvider(
+                  create: (_) => EnergyUnitProvider(),
+                  child: const TrendsPage(),
+                ),
+              ),
+            ),
+          ),
         );
-        expect(trackedDay.rangeCalls.first.end, endOfToday);
-        expect(
-          trackedDay.rangeCalls[1].start,
-          CalendarDayCalc.addDays(today, -13),
-        );
-        expect(trackedDay.rangeCalls[1].end, endOfPriorWeek);
+        await tester.pumpAndSettle();
+        String? current() => tester
+            .widget<Text>(find.byKey(const Key('food-streak-current')))
+            .data;
+        expect(current(), '1');
+        tab.value = MainDestination.today;
+        await tester.pump();
+        intakes.log(now);
+        tab.value = MainDestination.trends;
+        await tester.pumpAndSettle();
+        expect(current(), '2');
+        tab.value = MainDestination.today;
+        await tester.pump();
+        intakes.entries.removeLast();
+        tab.value = MainDestination.trends;
+        await tester.pumpAndSettle();
+        expect(current(), '1');
+        now = DateTime(2026, 12, 26);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(current(), '0');
+        expect(find.text('best 1'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
       },
     );
 

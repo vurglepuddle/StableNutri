@@ -1,3 +1,5 @@
+import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
@@ -27,7 +29,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
   final GetWaterIntakeUsecase _getWaterIntakeUsecase;
   final GetBodyMeasurementLogUsecase _getBodyMeasurementLogUsecase;
 
-  final IntakeRepository? intakeRepository;
+  final IntakeRepository intakeRepository;
 
   int _rangeDays = 7;
 
@@ -41,7 +43,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
     this._getConfigUsecase,
     this._getWaterIntakeUsecase,
     this._getBodyMeasurementLogUsecase, {
-    this.intakeRepository,
+    required this.intakeRepository,
   }) : super(const TrendsInitial()) {
     on<LoadTrendsEvent>((event, emit) async {
       _rangeDays = event.rangeDays;
@@ -81,30 +83,30 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         final measurements = await _getBodyMeasurementLogUsecase
             .getAllEntries();
         measurements.sort((a, b) => a.date.compareTo(b.date));
-        // The 7 days before this week, for a week-over-week consistency delta.
-        final priorWeek = await _getTrackedDayUsecase.getTrackedDaysByRange(
-          CalendarDayCalc.addDays(today, -13),
-          DateTime(
-            today.year,
-            today.month,
-            today.day - 7,
-            23,
-            59,
-            59,
-            999,
-            999,
-          ),
-        );
         final user = await _getUserUsecase.getUserData();
 
-        final intakes = await intakeRepository?.getAllIntakesDBO();
-        final weeklyNutrients = intakes == null
-            ? null
-            : WeeklyNutrients.calculate(
-                intakes.map(IntakeEntity.fromIntakeDBO),
-                endDay: today,
-                offsetMinutes: offset,
-              );
+        // The chart window and cached calorie totals cannot tell us which
+        // days actually have a food entry. Read the active profile once.
+        final intakes = await intakeRepository.getAllIntakesDBO();
+        final foodDays = <DateTime>{};
+        final weekStart = CalendarDayCalc.addDays(today, -6);
+        final thisWeek = <IntakeEntity>[];
+        for (final intake in intakes) {
+          if (!intake.amount.isFinite || intake.amount <= 0) continue;
+          final day = DayBoundaryCalc.logicalDayOfEntry(
+            intake.dateTime,
+            offset,
+          );
+          foodDays.add(day);
+          if (!day.isBefore(weekStart) && !day.isAfter(today)) {
+            thisWeek.add(IntakeEntity.fromIntakeDBO(intake));
+          }
+        }
+        final weeklyNutrients = WeeklyNutrients.calculate(
+          thisWeek,
+          endDay: today,
+          offsetMinutes: offset,
+        );
 
         // Water totalled per diary day; the card fills missing days with 0.
         final waterEntries = await _getWaterIntakeUsecase.getAllEntries();
@@ -162,7 +164,8 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
             rangeDays: event.rangeDays,
             windowDays: windowDays,
             days: days,
-            priorWeek: priorWeek,
+            foodStreak: streakStats(foodDays, today),
+            dayStartOffsetMinutes: offset,
             weight: weight,
             measurements: measurements,
             bodyWeightUnit: config.bodyWeightUnit,
@@ -182,6 +185,6 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
       } catch (e) {
         emit(TrendsFailed(e.toString()));
       }
-    });
+    }, transformer: restartable());
   }
 }

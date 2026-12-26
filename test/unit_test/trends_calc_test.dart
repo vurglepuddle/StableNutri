@@ -5,44 +5,43 @@ DateTime _d(int y, int m, int day) => DateTime(y, m, day);
 
 void main() {
   group('streakStats', () {
-    final start = _d(2026, 5, 1);
     final today = _d(2026, 5, 10);
+    DateTime ago(int i) => _d(2026, 5, 10 - i);
 
-    test('all days on track gives the full window', () {
-      final onTrack = {for (var i = 0; i <= 9; i++) _d(2026, 5, 1 + i)};
-      final s = streakStats(onTrack, start, today);
-      expect(s.current, 10);
-      expect(s.longest, 10);
+    test('keeps the run through yesterday until the new day is over', () {
+      final log = [for (var i = 1; i <= 365; i++) ago(i)];
+      expect(streakStats(log, today), (
+        current: 365,
+        longest: 365,
+        weekDelta: -1,
+      ));
+      expect(streakStats(log, ago(-1)).current, 0);
+      expect(streakStats([...log, today], today).current, 366);
     });
 
-    test('a gap breaks the run', () {
-      final onTrack = {
-        _d(2026, 5, 1),
-        _d(2026, 5, 2),
-        _d(2026, 5, 3),
-        _d(2026, 5, 5),
-        _d(2026, 5, 6),
-        _d(2026, 5, 7),
-        _d(2026, 5, 8),
-        _d(2026, 5, 9),
-      };
-      final s = streakStats(onTrack, start, today);
-      expect(s.longest, 5);
-      expect(s.current, 0);
+    test('gaps split runs, and backfilling a day joins them', () {
+      final log = [today, ago(1), ago(3), ago(4), ago(5), ago(6), ago(7)];
+      expect(streakStats(log, today), (current: 2, longest: 5, weekDelta: 5));
+      expect(streakStats([...log, ago(2)], today), (
+        current: 8,
+        longest: 8,
+        weekDelta: 6,
+      ));
     });
 
-    test('current counts the run ending today', () {
-      final onTrack = {_d(2026, 5, 8), _d(2026, 5, 9), _d(2026, 5, 10)};
-      final s = streakStats(onTrack, start, today);
-      expect(s.current, 3);
-      expect(s.longest, 3);
-    });
-
-    test('empty set gives zeros', () {
-      final s = streakStats(<DateTime>{}, start, today);
-      expect(s.current, 0);
-      expect(s.longest, 0);
-    });
+    test(
+      'counts distinct days, ignoring order, duplicates and future logs',
+      () {
+        final log = [ago(3), today, ago(1), today, ago(-1), ago(1), ago(-2)];
+        expect(streakStats(log, today), (current: 2, longest: 2, weekDelta: 3));
+        expect(streakStats([ago(-1)], today), (
+          current: 0,
+          longest: 0,
+          weekDelta: 0,
+        ));
+        expect(streakStats([], today), (current: 0, longest: 0, weekDelta: 0));
+      },
+    );
   });
 
   test('weight trend counts crossed midnights with unequal reading times', () {

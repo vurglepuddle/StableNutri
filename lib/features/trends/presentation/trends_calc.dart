@@ -1,48 +1,35 @@
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 
-// Pure helpers behind the Trends cards — kept Flutter-free so they can be
-// unit-tested directly. The presentation layer decides what's "on track"
-// (it needs theme colours) and hands the resulting date set in here.
+typedef FoodStreak = ({int current, int longest, int weekDelta});
 
-/// Current and longest run of on-track days within [windowStart]..[today]
-/// (both date-only, inclusive). A day not present in [onTrackDays] — whether
-/// off-track or simply untracked — breaks the run. [current] counts the run
-/// ending at [today]; if today isn't on track it's 0.
-({int current, int longest}) streakStats(
-  Set<DateTime> onTrackDays,
-  DateTime windowStart,
-  DateTime today,
-) {
-  final total = CalendarDayCalc.daysBetween(windowStart, today);
-  if (total < 0) return (current: 0, longest: 0);
-
-  var longest = 0;
-  var run = 0;
-  for (var i = 0; i <= total; i++) {
-    final day = DateTime(
-      windowStart.year,
-      windowStart.month,
-      windowStart.day + i,
-    );
-    if (onTrackDays.contains(day)) {
-      run++;
-      if (run > longest) longest = run;
-    } else {
-      run = 0;
-    }
+/// Consecutive diary days with food, across the active profile's full history.
+/// Each distinct date counts once. Today is still available to log until the
+/// diary rolls over, so yesterday's run stays current before the first meal.
+FoodStreak streakStats(Iterable<DateTime> foodDays, DateTime today) {
+  final ages = <int>{};
+  for (final day in foodDays) {
+    final age = CalendarDayCalc.daysBetween(day, today);
+    if (age >= 0) ages.add(age);
   }
-
   var current = 0;
-  for (var i = 0; i <= total; i++) {
-    final day = DateTime(today.year, today.month, today.day - i);
-    if (onTrackDays.contains(day)) {
-      current++;
-    } else {
-      break;
+  var longest = 0;
+  var weekDelta = 0;
+  for (final age in ages) {
+    if (age < 7) {
+      weekDelta++;
+    } else if (age < 14) {
+      weekDelta--;
     }
+    // Only start at the newest end of each run. No scan through empty years.
+    if (ages.contains(age - 1)) continue;
+    var length = 1;
+    while (ages.contains(age + length)) {
+      length++;
+    }
+    if (age <= 1) current = length;
+    if (length > longest) longest = length;
   }
-
-  return (current: current, longest: longest);
+  return (current: current, longest: longest, weekDelta: weekDelta);
 }
 
 /// Linear trend through weight [points] (sorted ascending by date), returned

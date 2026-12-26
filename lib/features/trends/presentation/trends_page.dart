@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:opennutritracker/core/presentation/main_navigation.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/weekly_nutrients_card.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -34,23 +37,60 @@ class TrendsPage extends StatefulWidget {
   State<TrendsPage> createState() => _TrendsPageState();
 }
 
-class _TrendsPageState extends State<TrendsPage> {
-  // The bloc is a GetIt singleton, so provide it by value rather than letting
-  // BlocProvider close it on dispose. Settings holds the same instance and
-  // pokes it with LoadTrendsEvent when the body-weight unit changes.
+class _TrendsPageState extends State<TrendsPage> with WidgetsBindingObserver {
+  // The main tabs stay mounted between visits. Read newly logged, edited or
+  // deleted meals when Trends comes back into view, keeping the chart range.
   final TrendsBloc _trendsBloc = locator<TrendsBloc>();
+  Timer? _rollover;
+  bool _visible = false;
 
   @override
   void initState() {
     super.initState();
-    _trendsBloc.add(const LoadTrendsEvent());
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tab = MainNavigationScope.maybeOf(context)?.selectedDestination;
+    final visible =
+        (tab == null || tab == MainDestination.trends) &&
+        (ModalRoute.isCurrentOf(context) ?? true);
+    if (visible == _visible) return;
+    _visible = visible;
+    _rollover?.cancel();
+    if (visible) _trendsBloc.refresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_visible && state == AppLifecycleState.resumed) _trendsBloc.refresh();
+  }
+
+  @override
+  void dispose() {
+    _rollover?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<TrendsBloc>.value(
       value: _trendsBloc,
-      child: const _TrendsView(),
+      child: BlocListener<TrendsBloc, TrendsState>(
+        listener: (context, state) {
+          _rollover?.cancel();
+          if (_visible && state is TrendsLoaded) {
+            _rollover = Timer(
+              DayBoundaryCalc.untilNextDay(state.dayStartOffsetMinutes),
+              _trendsBloc.refresh,
+            );
+          }
+        },
+        child: TickerMode(enabled: _visible, child: const _TrendsView()),
+      ),
     );
   }
 }
@@ -68,6 +108,7 @@ class _TrendsView extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         return ListView(
+          key: const PageStorageKey('trends'),
           padding: const EdgeInsets.fromLTRB(
             Dimens.spacing16,
             Dimens.spacing8,
@@ -75,13 +116,7 @@ class _TrendsView extends StatelessWidget {
             Dimens.spacing32,
           ),
           children: [
-            _StreakCard(
-              today: state.logicalToday,
-              days: state.days,
-              priorWeek: state.priorWeek,
-              rangeDays: state.windowDays,
-              palette: palette,
-            ),
+            _StreakCard(stats: state.foodStreak, palette: palette),
             const SizedBox(height: Dimens.spacing16),
             if (state.weeklyNutrients != null) ...[
               WeeklyNutrientsCard(
@@ -166,45 +201,15 @@ class _RangeSelector extends StatelessWidget {
 }
 
 class _StreakCard extends StatelessWidget {
-  final DateTime today;
-  final List<TrackedDayEntity> days;
-  final List<TrackedDayEntity> priorWeek;
-  final int rangeDays;
+  final FoodStreak stats;
   final AppPalette palette;
-  const _StreakCard({
-    required this.today,
-    required this.days,
-    required this.priorWeek,
-    required this.rangeDays,
-    required this.palette,
-  });
+  const _StreakCard({required this.stats, required this.palette});
 
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    final errorColor = Theme.of(context).colorScheme.error;
     final text = Theme.of(context).textTheme;
-    final windowStart = DateTime(
-      today.year,
-      today.month,
-      today.day - (rangeDays - 1),
-    );
-    final weekStart = DateTime(today.year, today.month, today.day - 6);
-
-    bool onTrack(TrackedDayEntity d) =>
-        d.getCalendarDayRatingColor(context) != errorColor;
-
-    final onTrackDays = <DateTime>{
-      for (final d in days)
-        if (onTrack(d)) DateTime(d.day.year, d.day.month, d.day.day),
-    };
-    final stats = streakStats(onTrackDays, windowStart, today);
-
-    // Week-over-week on-track delta (this week vs the prior week).
-    final thisWeek = days
-        .where((d) => !d.day.isBefore(weekStart) && onTrack(d))
-        .length;
-    final delta = thisWeek - priorWeek.where(onTrack).length;
+    final delta = stats.weekDelta;
 
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
@@ -224,10 +229,15 @@ class _StreakCard extends StatelessWidget {
           ),
           const SizedBox(width: Dimens.spacing16),
           Expanded(
+            flex: 3,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${stats.current}', style: text.headlineSmall),
+                Text(
+                  '${stats.current}',
+                  key: const Key('food-streak-current'),
+                  style: text.headlineSmall,
+                ),
                 Text(
                   S.of(context).trendsDayStreakLabel,
                   style: text.bodyMedium?.copyWith(color: palette.textMuted),
@@ -235,19 +245,28 @@ class _StreakCard extends StatelessWidget {
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (delta != 0) ...[
-                _WeekDeltaChip(delta: delta, palette: palette),
-                const SizedBox(height: 6),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (delta != 0) ...[
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _WeekDeltaChip(delta: delta, palette: palette),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  '${S.of(context).trendsBestStreakLabel} ${stats.longest}',
+                  key: const Key('food-streak-best'),
+                  textAlign: TextAlign.end,
+                  style: text.bodySmall?.copyWith(color: palette.textMuted),
+                ),
               ],
-              Text(
-                '${S.of(context).trendsBestStreakLabel} ${stats.longest}',
-                style: text.bodySmall?.copyWith(color: palette.textMuted),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -255,7 +274,7 @@ class _StreakCard extends StatelessWidget {
   }
 }
 
-/// Week-over-week change in on-track days, shown as a coloured arrow + number
+/// Week-over-week change in days with food logged, shown as a coloured arrow + number
 /// (locale-neutral — no wording needed).
 class _WeekDeltaChip extends StatelessWidget {
   final int delta;

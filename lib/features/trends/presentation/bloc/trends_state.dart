@@ -23,7 +23,8 @@ class TrendsLoaded extends TrendsState {
   final int rangeDays; // the selected range chip: 7, 30, 90, or 0 for "All"
   final int windowDays; // effective span the charts plot over (resolved "All")
   final List<TrackedDayEntity> days; // tracked days over the selected window
-  final List<TrackedDayEntity> priorWeek; // the 7 days before this week
+  final FoodStreak foodStreak;
+  final int dayStartOffsetMinutes;
   final List<WeightLogEntity> weight; // full weight history, windowed in the UI
   final List<BodyMeasurementLogEntity> measurements;
   final BodyWeightUnit bodyWeightUnit;
@@ -42,7 +43,8 @@ class TrendsLoaded extends TrendsState {
     required this.rangeDays,
     required this.windowDays,
     required this.days,
-    required this.priorWeek,
+    required this.foodStreak,
+    required this.dayStartOffsetMinutes,
     required this.weight,
     required this.measurements,
     required this.bodyWeightUnit,
@@ -61,7 +63,8 @@ class TrendsLoaded extends TrendsState {
     rangeDays,
     windowDays,
     days,
-    priorWeek,
+    foodStreak,
+    dayStartOffsetMinutes,
     weight,
     measurements,
     bodyWeightUnit,

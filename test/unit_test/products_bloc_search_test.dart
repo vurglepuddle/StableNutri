@@ -97,6 +97,44 @@ void main() {
 
     tearDown(() => bloc.close());
 
+    test('late responses cannot overwrite a newer explicit search', () async {
+      bloc.add(const LoadProductsEvent(searchString: 'milk'));
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const LoadProductsEvent(searchString: 'apples'));
+      await Future<void>.delayed(Duration.zero);
+      useCase.calls.last.complete(_emptyResult);
+      await Future<void>.delayed(Duration.zero);
+      useCase.calls.first.completeError(Exception('late failure'));
+      await Future<void>.delayed(Duration.zero);
+      expect((bloc.state as ProductsLoadedState).query, 'apples');
+    });
+
+    test(
+      'provider failure keeps matches and allows retry on the same query',
+      () async {
+        final meal = MealEntityFixtures.mealOne;
+        bloc.add(const LoadProductsEvent(searchString: 'bread'));
+        await Future<void>.delayed(Duration.zero);
+        useCase.calls.single.complete(
+          SearchProductsResult(
+            meals: [meal],
+            remoteSourceEmpty: true,
+            remoteFailed: true,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        final partial = bloc.state as ProductsLoadedState;
+        expect(partial.products, [meal]);
+        expect(partial.remoteFailed, isTrue);
+        bloc.add(const SearchInputChangedEvent(searchString: 'bread'));
+        await _settleDebounce();
+        expect(useCase.calls, hasLength(2));
+        useCase.calls.last.complete(_emptyResult);
+        await Future<void>.delayed(Duration.zero);
+        expect((bloc.state as ProductsLoadedState).remoteFailed, isFalse);
+      },
+    );
+
     test('local matches are usable before the network answers', () async {
       final meal = MealEntityFixtures.mealOne;
       useCase.local = SearchProductsResult(

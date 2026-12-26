@@ -19,10 +19,12 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 class SearchProductsResult {
   final List<MealEntity> meals;
   final bool remoteSourceEmpty;
+  final bool remoteFailed;
 
   const SearchProductsResult({
     required this.meals,
     required this.remoteSourceEmpty,
+    this.remoteFailed = false,
   });
 }
 
@@ -69,10 +71,11 @@ class SearchProductsUseCase {
     // unbounded. Items the user actually selects (logs an intake of)
     // get their timestamp refreshed and stay until 90 days after the
     // last selection.
-    await _cacheRemoteResults(remote);
+    if (remote != null) await _cacheRemoteResults(remote);
     return _buildResult(
       searchString,
-      remote,
+      remote ?? const [],
+      remoteFailed: remote == null,
       cacheSource: MealSourceEntity.off,
     );
   }
@@ -93,10 +96,11 @@ class SearchProductsUseCase {
       'FDC',
       () => _productsRepository.getSupabaseFoodsByString(searchString),
     );
-    await _cacheRemoteResults(remote);
+    if (remote != null) await _cacheRemoteResults(remote);
     return _buildResult(
       searchString,
-      remote,
+      remote ?? const [],
+      remoteFailed: remote == null,
       cacheSource: MealSourceEntity.fdc,
     );
   }
@@ -113,11 +117,11 @@ class SearchProductsUseCase {
     );
   }
 
-  /// Run a remote search and fall back to an empty list when the source
+  /// Run a remote search and return null when the source
   /// throws (rate limit, timeout, network failure, etc). The caller still
   /// receives matching custom meals from local intake history even when the
   /// remote API is unavailable.
-  Future<List<MealEntity>> _safeRemoteCall(
+  Future<List<MealEntity>?> _safeRemoteCall(
     String sourceLabel,
     Future<List<MealEntity>> Function() call,
   ) async {
@@ -129,7 +133,7 @@ class SearchProductsUseCase {
         exception,
         stack,
       );
-      return const [];
+      return null;
     }
   }
 
@@ -137,6 +141,7 @@ class SearchProductsUseCase {
     String searchString,
     List<MealEntity> remoteResults, {
     bool remoteSkipped = false,
+    bool remoteFailed = false,
     required MealSourceEntity cacheSource,
   }) async {
     // When the remote source was deliberately skipped (short query), don't
@@ -149,6 +154,7 @@ class SearchProductsUseCase {
       return SearchProductsResult(
         meals: remoteResults,
         remoteSourceEmpty: remoteSourceEmpty,
+        remoteFailed: remoteFailed,
       );
     }
 
@@ -230,6 +236,7 @@ class SearchProductsUseCase {
         ...remoteResults,
       ]),
       remoteSourceEmpty: remoteSourceEmpty,
+      remoteFailed: remoteFailed,
     );
   }
 

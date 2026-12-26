@@ -43,9 +43,9 @@ class _AddMealScreenState extends State<AddMealScreen> {
   bool _initialized = false;
 
   // Single smart search: one field, one results list, and source-filter chips.
-  // Opens on Recent (fast re-logging); typing searches Products by default,
-  // with Food / Recent a chip away.
+  // Start on Recent. Typing searches All unless Recent was explicitly selected.
   _SearchSource _source = _SearchSource.recent;
+  bool _recentSelected = false;
 
   @override
   void initState() {
@@ -153,7 +153,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _onRecentMealsRefreshButtonPressed() {
-    _loadRecentMeals('');
+    _loadRecentMeals(_searchStringListener.value);
   }
 
   void _loadRecentMeals(String query) {
@@ -166,11 +166,9 @@ class _AddMealScreenState extends State<AddMealScreen> {
     );
   }
 
-  /// Resolves the source to search for a query: an empty query always returns
-  /// to Recent; a non-empty query searches Products by default, unless the user
-  /// has explicitly chosen Food. Keeps the chip selection and the results in sync.
+  /// An explicit Recent filter keeps the user's query on the device.
   _SearchSource _resolveSource(String trimmed) {
-    if (trimmed.isEmpty) return _SearchSource.recent;
+    if (trimmed.isEmpty || _recentSelected) return _SearchSource.recent;
     // Typing searches every source at once (All); an explicit Products / Food
     // choice narrows that merged list.
     return _source == _SearchSource.recent ? _SearchSource.all : _source;
@@ -227,6 +225,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _selectSource(_SearchSource source) {
+    _recentSelected = source == _SearchSource.recent;
     setState(() => _source = source);
     final query = _searchStringListener.value;
     if (_searchesProducts(source)) {
@@ -314,6 +313,26 @@ class _AddMealScreenState extends State<AddMealScreen> {
     ),
   );
 
+  Widget _unavailable(BuildContext context, VoidCallback retry) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: Dimens.spacing12),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Dimens.spacing8,
+      children: [
+        Text(
+          S.of(context).searchSourcesUnavailable,
+          textAlign: TextAlign.center,
+        ),
+        TextButton.icon(
+          onPressed: retry,
+          icon: const Icon(Icons.refresh_rounded),
+          label: Text(S.of(context).retryLabel),
+        ),
+      ],
+    ),
+  );
+
   Widget _buildResults(BuildContext context, AppPalette palette, String query) {
     switch (_source) {
       case _SearchSource.all:
@@ -352,6 +371,26 @@ class _AddMealScreenState extends State<AddMealScreen> {
                         if (equivalent != null) seen.add(equivalent);
                         return unique;
                       }).toList();
+                      final productsFailed =
+                          ps is ProductsFailedState ||
+                          (ps is ProductsLoadedState &&
+                              ps.query == query &&
+                              ps.remoteFailed);
+                      final foodFailed =
+                          fs is FoodFailedState ||
+                          (fs is FoodLoadedState &&
+                              fs.query == query &&
+                              fs.remoteFailed);
+                      final failed = productsFailed || foodFailed;
+                      void retry() {
+                        if (productsFailed)
+                          _productsBloc.add(
+                            LoadProductsEvent(searchString: query),
+                          );
+                        if (foodFailed)
+                          _foodBloc.add(LoadFoodEvent(searchString: query));
+                      }
+
                       if (merged.isEmpty) {
                         if (_productsPending(ps, query) ||
                             _foodPending(fs, query)) {
@@ -360,7 +399,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                         if (ps is ProductsInitial && fs is FoodInitial) {
                           return const DefaultsResultsWidget();
                         }
-                        return const NoResultsWidget();
+                        return failed
+                            ? SingleChildScrollView(
+                                child: _unavailable(context, retry),
+                              )
+                            : const NoResultsWidget();
                       }
                       final imperial = ps is ProductsLoadedState
                           ? ps.usesImperialUnits
@@ -368,13 +411,15 @@ class _AddMealScreenState extends State<AddMealScreen> {
                                 ? fs.usesImperialUnits
                                 : false);
                       return ListView.builder(
-                        itemCount: merged.length,
-                        itemBuilder: (context, index) => MealItemCard(
-                          day: _day,
-                          mealEntity: merged[index],
-                          addMealType: _mealType,
-                          usesImperialUnits: imperial,
-                        ),
+                        itemCount: merged.length + (failed ? 1 : 0),
+                        itemBuilder: (context, index) => index == merged.length
+                            ? _unavailable(context, retry)
+                            : MealItemCard(
+                                day: _day,
+                                mealEntity: merged[index],
+                                addMealType: _mealType,
+                                usesImperialUnits: imperial,
+                              ),
                       );
                     },
                   );
@@ -398,9 +443,17 @@ class _AddMealScreenState extends State<AddMealScreen> {
                   return _pendingSpinner;
                 } else if (state is ProductsLoadedState) {
                   if (state.products.isEmpty) {
-                    return _productsPending(state, query)
-                        ? _pendingSpinner
-                        : const NoResultsWidget();
+                    if (_productsPending(state, query)) return _pendingSpinner;
+                    return Flexible(
+                      child: SingleChildScrollView(
+                        child: state.remoteFailed
+                            ? _unavailable(
+                                context,
+                                _onProductsRefreshButtonPressed,
+                              )
+                            : const NoResultsWidget(),
+                      ),
+                    );
                   }
                   return Flexible(
                     child: ListView.builder(
@@ -409,7 +462,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
                           (state.remoteSourceEmpty ? 1 : 0),
                       itemBuilder: (context, index) {
                         if (index == state.products.length) {
-                          return const NoResultsWidget();
+                          return state.remoteFailed
+                              ? _unavailable(
+                                  context,
+                                  _onProductsRefreshButtonPressed,
+                                )
+                              : const NoResultsWidget();
                         }
                         return MealItemCard(
                           day: _day,
@@ -446,9 +504,14 @@ class _AddMealScreenState extends State<AddMealScreen> {
                   return _pendingSpinner;
                 } else if (state is FoodLoadedState) {
                   if (state.food.isEmpty) {
-                    return _foodPending(state, query)
-                        ? _pendingSpinner
-                        : const NoResultsWidget();
+                    if (_foodPending(state, query)) return _pendingSpinner;
+                    return Flexible(
+                      child: SingleChildScrollView(
+                        child: state.remoteFailed
+                            ? _unavailable(context, _onFoodRefreshButtonPressed)
+                            : const NoResultsWidget(),
+                      ),
+                    );
                   }
                   return Flexible(
                     child: ListView.builder(
@@ -456,7 +519,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
                           state.food.length + (state.remoteSourceEmpty ? 1 : 0),
                       itemBuilder: (context, index) {
                         if (index == state.food.length) {
-                          return const NoResultsWidget();
+                          return state.remoteFailed
+                              ? _unavailable(
+                                  context,
+                                  _onFoodRefreshButtonPressed,
+                                )
+                              : const NoResultsWidget();
                         }
                         return MealItemCard(
                           day: _day,
@@ -490,19 +558,27 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 child: CircularProgressIndicator(),
               );
             } else if (state is RecentMealLoadedState) {
-              return state.recentMeals.isNotEmpty
-                  ? ListView.builder(
-                      itemCount: state.recentMeals.length,
-                      itemBuilder: (context, index) {
-                        return MealItemCard(
-                          day: _day,
-                          mealEntity: state.recentMeals[index],
-                          addMealType: _mealType,
-                          usesImperialUnits: state.usesImperialUnits,
-                        );
-                      },
-                    )
-                  : const NoResultsWidget();
+              final searchAll = query.trim().length >= minQueryLength;
+              if (!searchAll && state.recentMeals.isEmpty)
+                return const NoResultsWidget();
+              return ListView.builder(
+                itemCount: state.recentMeals.length + (searchAll ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (index == state.recentMeals.length) {
+                    return TextButton.icon(
+                      onPressed: () => _selectSource(_SearchSource.all),
+                      icon: const Icon(Icons.search_rounded),
+                      label: Text(S.of(context).searchAllSources),
+                    );
+                  }
+                  return MealItemCard(
+                    day: _day,
+                    mealEntity: state.recentMeals[index],
+                    addMealType: _mealType,
+                    usesImperialUnits: state.usesImperialUnits,
+                  );
+                },
+              );
             } else if (state is RecentMealFailedState) {
               return ErrorDialog(
                 errorText: S.of(context).noMealsRecentlyAddedLabel,

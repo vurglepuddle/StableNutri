@@ -578,6 +578,7 @@ void main() {
 
         expect(result.meals, [customMatch]);
         expect(result.remoteSourceEmpty, isTrue);
+        expect(result.remoteFailed, isTrue);
       },
     );
 
@@ -597,6 +598,7 @@ void main() {
 
         expect(result.meals, [customMatch]);
         expect(result.remoteSourceEmpty, isTrue);
+        expect(result.remoteFailed, isTrue);
       },
     );
 
@@ -611,6 +613,7 @@ void main() {
 
         expect(result.meals, isEmpty);
         expect(result.remoteSourceEmpty, isTrue);
+        expect(result.remoteFailed, isTrue);
       },
     );
 
@@ -631,6 +634,7 @@ void main() {
 
         expect(result.meals, [customMatch]);
         expect(result.remoteSourceEmpty, isTrue);
+        expect(result.remoteFailed, isFalse);
       },
     );
 

@@ -24,6 +24,7 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
   /// otherwise typing the same query again is silently dropped (the
   /// "search only triggers sometimes" bug).
   String? _completedQuery;
+  int _request = 0;
 
   ProductsBloc(this._searchProductUseCase, this._getConfigUsecase)
     : super(ProductsInitial()) {
@@ -56,6 +57,7 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     // from triggering a search. Reset to Initial so the "start typing"
     // default widget shows.
     if (searchString.trim().length < minQueryLength) {
+      _request++;
       _searchString = searchString;
       _completedQuery = null;
       if (state is! ProductsInitial) emit(ProductsInitial());
@@ -65,6 +67,10 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     if (!force && searchString == _completedQuery) {
       return;
     }
+    // Explicit submit, retry and debounced edits have separate event streams.
+    // A late response from one must never replace a newer query in another.
+    final request = ++_request;
+    _completedQuery = null;
     _searchString = searchString;
     // The no-blank rule keeps existing results visible while a refinement
     // is in flight — but only when there are results to keep. An empty
@@ -80,7 +86,7 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
         searchString,
         skipRemote: true,
       );
-      if (emit.isDone) return;
+      if (emit.isDone || request != _request) return;
       if (local.meals.isNotEmpty) {
         emit(
           ProductsLoadedState(
@@ -95,17 +101,19 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
       );
       // Cancelled by a newer debounced event while awaiting: the emit below
       // would be a no-op, so this run must not register as completed.
-      if (emit.isDone) return;
+      if (emit.isDone || request != _request) return;
       emit(
         ProductsLoadedState(
           products: result.meals,
           usesImperialUnits: config.usesImperialFoodUnits,
           remoteSourceEmpty: result.remoteSourceEmpty,
+          remoteFailed: result.remoteFailed,
           query: searchString,
         ),
       );
-      _completedQuery = searchString;
+      if (!result.remoteFailed) _completedQuery = searchString;
     } catch (error) {
+      if (emit.isDone || request != _request) return;
       log.severe(error);
       _completedQuery = null;
       if (!emit.isDone) emit(ProductsFailedState());

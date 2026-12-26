@@ -22,6 +22,7 @@ class FoodBloc extends Bloc<FoodEvent, FoodState> {
   /// [ProductsBloc] — only a successful emit registers here, so failed or
   /// restart-cancelled runs never block a retype of the same query.
   String? _completedQuery;
+  int _request = 0;
 
   FoodBloc(this._searchProductUseCase, this._getConfigUsecase)
     : super(FoodInitial()) {
@@ -46,6 +47,7 @@ class FoodBloc extends Bloc<FoodEvent, FoodState> {
     bool force = false,
   }) async {
     if (searchString.trim().length < minQueryLength) {
+      _request++;
       _searchString = searchString;
       _completedQuery = null;
       if (state is! FoodInitial) emit(FoodInitial());
@@ -54,6 +56,10 @@ class FoodBloc extends Bloc<FoodEvent, FoodState> {
     if (!force && searchString == _completedQuery) {
       return;
     }
+    // Explicit submit, retry and debounced edits have separate event streams.
+    // A late response from one must never replace a newer query in another.
+    final request = ++_request;
+    _completedQuery = null;
     _searchString = searchString;
     // See ProductsBloc: keep visible results during a refinement, but an
     // empty list blanks to the spinner rather than a premature "no results".
@@ -67,7 +73,7 @@ class FoodBloc extends Bloc<FoodEvent, FoodState> {
         searchString,
         skipRemote: true,
       );
-      if (emit.isDone) return;
+      if (emit.isDone || request != _request) return;
       if (local.meals.isNotEmpty) {
         emit(
           FoodLoadedState(
@@ -80,17 +86,19 @@ class FoodBloc extends Bloc<FoodEvent, FoodState> {
       final result = await _searchProductUseCase.searchFDCFoodByString(
         searchString,
       );
-      if (emit.isDone) return;
+      if (emit.isDone || request != _request) return;
       emit(
         FoodLoadedState(
           food: result.meals,
           usesImperialUnits: config.usesImperialFoodUnits,
           remoteSourceEmpty: result.remoteSourceEmpty,
+          remoteFailed: result.remoteFailed,
           query: searchString,
         ),
       );
-      _completedQuery = searchString;
+      if (!result.remoteFailed) _completedQuery = searchString;
     } catch (error) {
+      if (emit.isDone || request != _request) return;
       log.severe(error);
       _completedQuery = null;
       if (!emit.isDone) emit(FoodFailedState());

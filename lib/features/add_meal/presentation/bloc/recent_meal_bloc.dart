@@ -1,3 +1,4 @@
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
@@ -36,7 +37,7 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
               : DayBoundaryCalc.logicalDayOfEntry(day, offset),
           dayStartOffsetMinutes: offset,
         );
-        final searchString = (event.searchString).toLowerCase();
+        final searchString = (event.searchString).trim().toLowerCase();
 
         if (searchString.isEmpty) {
           emit(
@@ -60,7 +61,7 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
         log.severe(error);
         emit(RecentMealFailedState());
       }
-    });
+    }, transformer: restartable());
   }
 
   bool Function(IntakeEntity) matchesSearchString(String searchString) {

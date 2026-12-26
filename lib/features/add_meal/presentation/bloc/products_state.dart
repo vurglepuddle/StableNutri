@@ -22,6 +22,7 @@ class ProductsLoadedState extends ProductsState {
   /// silently — e.g. rate limit). The UI uses this to show a "no results"
   /// hint below any custom-meal matches.
   final bool remoteSourceEmpty;
+  final bool remoteFailed;
 
   /// The raw search input these results answer. The UI compares it with
   /// the current text-field value to tell "no results for what you typed"
@@ -33,11 +34,18 @@ class ProductsLoadedState extends ProductsState {
     required this.products,
     this.usesImperialUnits = false,
     this.remoteSourceEmpty = false,
+    this.remoteFailed = false,
     this.query = '',
   });
 
   @override
-  List<Object?> get props => [products, remoteSourceEmpty, query];
+  List<Object?> get props => [
+    products,
+    usesImperialUnits,
+    remoteSourceEmpty,
+    remoteFailed,
+    query,
+  ];
 }
 
 class ProductsFailedState extends ProductsState {

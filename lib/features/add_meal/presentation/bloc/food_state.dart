@@ -22,6 +22,7 @@ class FoodLoadedState extends FoodState {
   /// silently — e.g. rate limit). The UI uses this to show a "no results"
   /// hint below any custom-meal matches.
   final bool remoteSourceEmpty;
+  final bool remoteFailed;
 
   /// The raw search input these results answer — see
   /// ProductsLoadedState.query for how the UI uses it.
@@ -31,6 +32,7 @@ class FoodLoadedState extends FoodState {
     required this.food,
     this.usesImperialUnits = false,
     this.remoteSourceEmpty = false,
+    this.remoteFailed = false,
     this.query = '',
   });
 
@@ -39,6 +41,7 @@ class FoodLoadedState extends FoodState {
     food,
     usesImperialUnits,
     remoteSourceEmpty,
+    remoteFailed,
     query,
   ];
 }

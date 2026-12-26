@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -306,7 +307,12 @@ void main() {
         intakes.log(DateTime(2026, 12, 24, 12));
         await tester.pumpWidget(
           MaterialApp(
-            localizationsDelegates: const [S.delegate],
+            localizationsDelegates: const [
+              S.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
             supportedLocales: S.supportedLocales,
             home: Scaffold(
               body: ValueListenableBuilder<MainDestination>(
@@ -357,9 +363,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(current(), '0');
         await tester.pumpWidget(const SizedBox.shrink());
-        await bloc.close();
-        activeBloc = null;
       },
+      timeout: const Timeout(Duration(seconds: 25)),
     );
 
     test('a 90-day window pulls 90 days of calories', () async {

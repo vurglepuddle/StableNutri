@@ -10,10 +10,14 @@ class LocaleProvider extends ChangeNotifier {
   // list and fallback as MaterialApp, leaving country ranking device-based.
   static Locale? _selection;
 
-  static String get foodLanguage => basicLocaleListResolution(
-    _selection == null ? PlatformDispatcher.instance.locales : [_selection!],
-    S.supportedLocales,
-  ).languageCode;
+  static String get foodLanguage =>
+      resolveFoodLanguage(PlatformDispatcher.instance.locales);
+
+  static String resolveFoodLanguage(List<Locale> preferred) =>
+      basicLocaleListResolution(
+        _selection == null ? preferred : [_selection!],
+        S.supportedLocales,
+      ).languageCode;
 
   LocaleProvider({this.locale}) {
     _selection = locale;

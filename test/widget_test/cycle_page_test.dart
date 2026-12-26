@@ -700,6 +700,9 @@ void main() {
     );
     final remove = find.byTooltip(l10nEn.cycleDelete);
     expect(remove, findsNothing);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(header);
+    await tester.pumpAndSettle();
     await tester.tap(header);
     await tester.pumpAndSettle();
     expect(remove, findsNWidgets(4));
@@ -750,9 +753,13 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         if (find.byTooltip(l10nEn.cycleDelete).evaluate().isEmpty) {
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(header);
+          await tester.pumpAndSettle();
           await tester.tap(header);
           await tester.pumpAndSettle();
         }
+        expect(find.byTooltip(l10nEn.cycleDelete), findsNWidgets(6));
         await tester.drag(find.byType(ListView), const Offset(0, -2000));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

@@ -58,11 +58,9 @@ void main() {
   testWidgets('names and search language follow the in-app setting and reset', (
     tester,
   ) async {
-    final dispatcher = tester.binding.platformDispatcher;
-    dispatcher.localesTestValue = const [Locale('fr'), Locale('de')];
+    const preferred = [Locale('fr'), Locale('de')];
     final provider = LocaleProvider(locale: const Locale('ru'));
     addTearDown(() {
-      dispatcher.clearLocalesTestValue();
       provider.updateLocale(null);
       provider.dispose();
     });
@@ -91,7 +89,10 @@ void main() {
       'product_name': 'Bread',
     });
     expect(MealEntity.fromOFFProduct(item).name, 'Хлеб');
+    expect(LocaleProvider.resolveFoodLanguage(preferred), 'ru');
     provider.updateLocale(null);
+    expect(LocaleProvider.resolveFoodLanguage(preferred), 'de');
+    provider.updateLocale(const Locale('de'));
     expect(MealEntity.fromOFFProduct(item).name, 'Brot');
   });
 }

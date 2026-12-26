@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -36,8 +39,21 @@ Future<void> _save(
   }
 }
 
-class CyclePage extends StatelessWidget {
+class CyclePage extends StatefulWidget {
   const CyclePage({super.key});
+
+  @override
+  State<CyclePage> createState() => _CyclePageState();
+}
+
+class _CyclePageState extends State<CyclePage> {
+  Timer? _midnight;
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,10 +63,17 @@ class CyclePage extends StatelessWidget {
       builder: (context, _) {
         final s = S.of(context);
         final data = repo.data;
+        _midnight?.cancel();
         if (!data.enabled) return const SizedBox.shrink();
+        // An open tab can cross into or out of the check-in date without
+        // resuming. Cycle uses local calendar days even for a shifted diary.
+        _midnight = Timer(
+          DayBoundaryCalc.untilNextDay(0),
+          () => setState(() {}),
+        );
         final expected = data.expectedStart;
         final generation = repo.db.activeProfileGeneration;
-        final today = cycleDate(DateTime.now());
+        final today = cycleDate(DayBoundaryCalc.clock());
         final text = Theme.of(context).textTheme;
         final pending = data.pending;
         final latest = data.sorted.lastOrNull;
@@ -702,7 +725,7 @@ class _CycleHistoryState extends State<_CycleHistory>
                           title: Text(
                             row.end == null
                                 ? '${_date(context, row.start)} · '
-                                      '${!row.pending || data.expiredOn(DateTime.now()) ? s.cycleEndUnconfirmed : s.cycleOngoing}'
+                                      '${!row.pending || data.expiredOn(DayBoundaryCalc.clock()) ? s.cycleEndUnconfirmed : s.cycleOngoing}'
                                 : '${_date(context, row.start)} – '
                                       '${_date(context, row.end!)}',
                           ),

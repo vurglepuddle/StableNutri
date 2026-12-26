@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/features/cycle/data/cycle_repository.dart';
@@ -583,6 +584,34 @@ void main() {
     expect(repo.data.records.single.id, id);
     expect(repo.data.periodLengths, [1]);
     expect(find.text(l10nEn.cycleEndedToday), findsOneWidget);
+  });
+
+  testWidgets('Cycle switches to the question at local midnight while open', (
+    tester,
+  ) async {
+    final clock = DayBoundaryCalc.clock;
+    addTearDown(() => DayBoundaryCalc.clock = clock);
+    final today = cycleDate(DateTime.now());
+    var now = today.subtract(const Duration(seconds: 2));
+    DayBoundaryCalc.clock = () => now;
+    await useMemoryRepository(
+      repo.data.copyWith(
+        records: [
+          PeriodRecord(
+            id: 'current',
+            start: DateTime(today.year, today.month, today.day - 4),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(app(const Scaffold(body: CyclePage())));
+    expect(find.text(l10nEn.cycleStopToday), findsOneWidget);
+    now = today;
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.cycleCheckIn), findsOneWidget);
+    expect(find.text(l10nEn.cycleCheckInNo), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('the last estimated day offers a direct Yes and a bounded No', (

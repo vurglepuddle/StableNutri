@@ -47,11 +47,8 @@ class _ImportCustomFoodDataDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(
-        S.of(context).importCustomFoodDataLabel,
-        overflow: TextOverflow.ellipsis,
-        maxLines: 2,
-      ),
+      scrollable: true,
+      title: Text(S.of(context).importCustomFoodDataLabel),
       content: Wrap(
         children: [
           Column(
@@ -60,6 +57,7 @@ class _ImportCustomFoodDataDialogState
               Semantics(
                 identifier: 'import-format-toggle',
                 child: SegmentedButton<_ImportFormat>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: _ImportFormat.csv, label: Text('CSV')),
                     ButtonSegment(
@@ -83,11 +81,7 @@ class _ImportCustomFoodDataDialogState
                 bloc: _exportImportBloc,
                 builder: (context, state) {
                   if (state is ExportImportInitial) {
-                    return Text(
-                      S.of(context).importCustomFoodDataDescription,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 15,
-                    );
+                    return Text(S.of(context).importCustomFoodDataDescription);
                   } else if (state is ExportImportLoadingState) {
                     return const LinearProgressIndicator();
                   } else if (state is ExportImportSuccess) {
@@ -98,7 +92,9 @@ class _ImportCustomFoodDataDialogState
                           color: Theme.of(context).colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        Text(S.of(context).exportImportSuccessLabel),
+                        Expanded(
+                          child: Text(S.of(context).exportImportSuccessLabel),
+                        ),
                       ],
                     );
                   } else if (state is ExportImportError) {
@@ -109,7 +105,9 @@ class _ImportCustomFoodDataDialogState
                           color: Theme.of(context).colorScheme.error,
                         ),
                         const SizedBox(width: 8),
-                        Text(S.of(context).exportImportErrorLabel),
+                        Expanded(
+                          child: Text(S.of(context).exportImportErrorLabel),
+                        ),
                       ],
                     );
                   } else if (state is CsvImportResultState) {
@@ -186,13 +184,18 @@ class _ImportCustomFoodDataDialogState
                   return const SizedBox.shrink();
                 },
               ),
+              const SizedBox(height: 12),
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                children: _selectedFormat == _ImportFormat.csv
+                    ? _buildCsvActions(context)
+                    : _buildJsonActions(context),
+              ),
             ],
           ),
         ],
       ),
-      actions: _selectedFormat == _ImportFormat.csv
-          ? _buildCsvActions(context)
-          : _buildJsonActions(context),
     );
   }
 

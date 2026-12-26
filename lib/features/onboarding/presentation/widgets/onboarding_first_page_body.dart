@@ -112,9 +112,11 @@ class _OnboardingFirstPageBodyState extends State<OnboardingFirstPageBody> {
         children: [
           Row(
             children: [
-              Text(
-                S.of(context).genderLabel,
-                style: Theme.of(context).textTheme.headlineSmall,
+              Flexible(
+                child: Text(
+                  S.of(context).genderLabel,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,

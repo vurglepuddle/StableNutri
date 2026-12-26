@@ -53,34 +53,72 @@ class RecipeNutritionSummary extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Dimens.spacing16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _NutrientCell(
-                value: energyTotalDisplay,
-                label: energyLabel,
-                color: accent,
-                palette: palette,
-              ),
-              _NutrientCell(
-                value: _total(nutrimentsPer100.carbohydrates100),
-                label: '${s.carbsLabel} g',
-                color: palette.carbs,
-                palette: palette,
-              ),
-              _NutrientCell(
-                value: _total(nutrimentsPer100.fat100),
-                label: '${s.fatLabel} g',
-                color: palette.fat,
-                palette: palette,
-              ),
-              _NutrientCell(
-                value: _total(nutrimentsPer100.proteins100),
-                label: '${s.proteinLabel} g',
-                color: palette.protein,
-                palette: palette,
-              ),
-            ],
+          // Keep the four totals together when they fit. On a narrow
+          // screen, reflow whole cells before a number or unit gets cut off.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cells = [
+                _NutrientCell(
+                  value: energyTotalDisplay,
+                  label: energyLabel,
+                  color: accent,
+                  palette: palette,
+                ),
+                _NutrientCell(
+                  value: _total(nutrimentsPer100.carbohydrates100),
+                  label: '${s.carbsLabel} g',
+                  color: palette.carbs,
+                  palette: palette,
+                ),
+                _NutrientCell(
+                  value: _total(nutrimentsPer100.fat100),
+                  label: '${s.fatLabel} g',
+                  color: palette.fat,
+                  palette: palette,
+                ),
+                _NutrientCell(
+                  value: _total(nutrimentsPer100.proteins100),
+                  label: '${s.proteinLabel} g',
+                  color: palette.protein,
+                  palette: palette,
+                ),
+              ];
+              final text = theme.textTheme;
+              final valueStyle = text.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              );
+              final painter = TextPainter(
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                maxLines: 1,
+              );
+              double widest = 0;
+              void measure(String value, TextStyle? style) {
+                painter.text = TextSpan(text: value, style: style);
+                painter.layout();
+                if (painter.width > widest) widest = painter.width;
+              }
+
+              for (final cell in cells) {
+                measure(cell.value.toStringAsFixed(0), valueStyle);
+                measure(cell.label, text.bodySmall);
+              }
+              painter.dispose();
+              const gap = Dimens.spacing8;
+              final width = constraints.maxWidth;
+              final columns = [4, 2, 1].firstWhere(
+                (count) => (widest + gap) * count <= width + gap,
+                orElse: () => 1,
+              );
+              return Wrap(
+                spacing: gap,
+                runSpacing: Dimens.spacing12,
+                children: [
+                  for (final cell in cells)
+                    SizedBox(width: (width + gap) / columns - gap, child: cell),
+                ],
+              );
+            },
           ),
           Divider(
             height: Dimens.spacing24 + Dimens.spacing8,
@@ -120,16 +158,20 @@ class _NutrientCell extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Column(
       children: [
-        Text(
-          value.toStringAsFixed(0),
-          style: textTheme.titleLarge?.copyWith(
-            color: color,
-            fontWeight: FontWeight.w700,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value.toStringAsFixed(0),
+            style: textTheme.titleLarge?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
+          textAlign: TextAlign.center,
           style: textTheme.bodySmall?.copyWith(color: palette.textMuted),
         ),
       ],

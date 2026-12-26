@@ -401,6 +401,8 @@ class _ScannerScreenState extends State<ScannerScreen>
               // zxing's extra effort pass. Matters most for exactly this case:
               // 1D symbologies under uneven lighting or slight rotation.
               tryHarder: true,
+              // Matrix codes are also printed light on dark packaging.
+              tryInverted: true,
               // The appbar already owns torch and flip, and there is no
               // gallery-import flow on this screen.
               showFlashlight: false,
@@ -412,7 +414,12 @@ class _ScannerScreenState extends State<ScannerScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(Dimens.spacing16),
+            padding: EdgeInsets.fromLTRB(
+              Dimens.spacing16,
+              Dimens.spacing16,
+              Dimens.spacing16,
+              Dimens.spacing16 + MediaQuery.paddingOf(context).bottom,
+            ),
             child: Semantics(
               identifier: 'scanner-manual-entry-open',
               child: OutlinedButton.icon(

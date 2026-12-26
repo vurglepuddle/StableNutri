@@ -36,11 +36,8 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(
-        S.of(context).exportImportAppDataLabel,
-        overflow: TextOverflow.ellipsis,
-        maxLines: 2,
-      ),
+      scrollable: true,
+      title: Text(S.of(context).exportImportAppDataLabel),
       content: Wrap(
         children: [
           Column(
@@ -62,6 +59,7 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
               Text(S.of(context).fullBackupLegacy),
               const SizedBox(height: 8),
               SegmentedButton<ExportFormat>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: ExportFormat.json, label: Text('JSON')),
                   ButtonSegment(value: ExportFormat.csv, label: Text('CSV')),
@@ -102,11 +100,7 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
                 bloc: _exportImportBloc,
                 builder: (context, state) {
                   if (state is ExportImportInitial) {
-                    return Text(
-                      S.of(context).exportImportDescription,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 15,
-                    );
+                    return Text(S.of(context).exportImportDescription);
                   } else if (state is ExportImportLoadingState) {
                     return const LinearProgressIndicator();
                   } else if (state is ExportImportSuccess) {
@@ -118,7 +112,9 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
                           color: Theme.of(context).colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        Text(S.of(context).exportImportSuccessLabel),
+                        Expanded(
+                          child: Text(S.of(context).exportImportSuccessLabel),
+                        ),
                       ],
                     );
                   } else if (state is ExportImportError) {
@@ -129,7 +125,9 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
                           color: Theme.of(context).colorScheme.error,
                         ),
                         const SizedBox(width: 8),
-                        Text(S.of(context).exportImportErrorLabel),
+                        Expanded(
+                          child: Text(S.of(context).exportImportErrorLabel),
+                        ),
                       ],
                     );
                   }

@@ -104,6 +104,15 @@ class _TrendsView extends StatelessWidget {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return BlocBuilder<TrendsBloc, TrendsState>(
       builder: (context, state) {
+        if (state is TrendsFailed) {
+          return Center(
+            child: FilledButton.icon(
+              onPressed: context.read<TrendsBloc>().refresh,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(S.of(context).retryLabel),
+            ),
+          );
+        }
         if (state is! TrendsLoaded) {
           return const Center(child: CircularProgressIndicator());
         }

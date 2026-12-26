@@ -193,8 +193,20 @@ void main() {
     late _FakeGetConfigUsecase config;
     late _FakeGetWaterIntakeUsecase water;
     late _FakeGetBodyMeasurementLogUsecase measurements;
-    late TrendsBloc bloc;
+    TrendsBloc? activeBloc;
     late _Intakes intakes;
+
+    // Create the subscriptions in the calling test's zone. Widget tests
+    // advance a virtual clock, while group setup runs on the real clock.
+    TrendsBloc getBloc() => activeBloc ??= TrendsBloc(
+      trackedDay,
+      weightLog,
+      user,
+      config,
+      water,
+      measurements,
+      intakeRepository: intakes,
+    );
 
     setUp(() {
       trackedDay = _FakeGetTrackedDayUsecase();
@@ -204,32 +216,22 @@ void main() {
       water = _FakeGetWaterIntakeUsecase();
       measurements = _FakeGetBodyMeasurementLogUsecase();
       intakes = _Intakes();
-      bloc = TrendsBloc(
-        trackedDay,
-        weightLog,
-        user,
-        config,
-        water,
-        measurements,
-        intakeRepository: intakes,
-      );
     });
 
     tearDown(() async {
-      await bloc.close();
+      await activeBloc?.close();
+      activeBloc = null;
     });
 
-    Future<List<TrendsState>> load(LoadTrendsEvent event) async {
-      final emitted = <TrendsState>[];
-      final sub = bloc.stream.listen(emitted.add);
+    Future<List<TrendsState>> load(LoadTrendsEvent event) {
+      final bloc = getBloc();
+      final emitted = bloc.stream.take(2).toList();
       bloc.add(event);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      await sub.cancel();
       return emitted;
     }
 
     test('initial state is TrendsInitial', () {
-      expect(bloc.state, isA<TrendsInitial>());
+      expect(getBloc().state, isA<TrendsInitial>());
     });
 
     test('default load emits Loading then Loaded with rangeDays 7', () async {
@@ -294,6 +296,7 @@ void main() {
         addTearDown(() => DayBoundaryCalc.clock = clock);
         var now = DateTime(2026, 12, 25, 23, 59, 56);
         DayBoundaryCalc.clock = () => now;
+        final bloc = getBloc();
         locator.registerSingleton<TrendsBloc>(bloc);
         addTearDown(() async {
           await locator.unregister<TrendsBloc>();
@@ -321,6 +324,8 @@ void main() {
             ),
           ),
         );
+        await tester.pump();
+        expect(bloc.state, isA<TrendsLoaded>());
         await tester.pumpAndSettle();
         String? current() => tester
             .widget<Text>(find.byKey(const Key('food-streak-current')))
@@ -343,7 +348,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(current(), '0');
         expect(find.text('best 1'), findsOneWidget);
+        trackedDay.throws = true;
+        bloc.refresh();
+        await tester.pumpAndSettle();
+        expect(find.text('Retry'), findsOneWidget);
+        trackedDay.throws = false;
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(current(), '0');
         await tester.pumpWidget(const SizedBox.shrink());
+        await bloc.close();
+        activeBloc = null;
       },
     );
 

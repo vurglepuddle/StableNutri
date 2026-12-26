@@ -83,13 +83,26 @@ class RecipeEntity extends Equatable {
     );
   }
 
+  /// A calculated total is exactly the sum saved by the recipe calculator.
+  /// Reuse this test when editing, importing or sharing an existing recipe.
+  bool get hasManualWeight =>
+      totalWeightG.isFinite &&
+      totalWeightG > 0 &&
+      totalWeightG !=
+          ingredients.fold<double>(0, (sum, i) => sum + i.convertedAmountG);
+
   // Adapts the recipe to a MealEntity so it slots into the existing search
   // results, MealDetailScreen, and IntakeDBO snapshot pipeline with no
   // special-case branches downstream. When `servingsCount` is set, the
   // returned MealEntity exposes serving values so the unit dropdown offers
   // "serving" alongside grams.
   MealEntity toMealEntity() {
-    final hasServings = servingsCount != null && servingsCount! > 0;
+    final hasServings =
+        servingsCount != null &&
+        servingsCount! > 0 &&
+        totalWeightG.isFinite &&
+        totalWeightG > 0;
+    final servingG = hasServings ? totalWeightG / servingsCount! : null;
     return MealEntity(
       code: id,
       name: name,
@@ -99,14 +112,22 @@ class RecipeEntity extends Equatable {
       url: null,
       mealQuantity: totalWeightG.toString(),
       mealUnit: 'g',
-      servingQuantity: hasServings ? totalWeightG / servingsCount! : null,
+      servingQuantity: servingG,
       servingUnit: hasServings ? 'g' : null,
-      servingSize: hasServings ? '$servingsCount servings' : null,
+      servingSize: servingG == null
+          ? null
+          : '1 serving (${_formatGrams(servingG)} g)',
       nutriments: aggregatedNutrimentsPer100,
       source: MealSourceEntity.recipe,
       isFavorite: isFavorite,
       isRescue: isRescue,
     );
+  }
+
+  /// One decimal at most, without a trailing zero: 300, 333.3, 1.
+  static String _formatGrams(double grams) {
+    final fixed = grams.toStringAsFixed(1);
+    return fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
   }
 
   RecipeEntity copyWith({

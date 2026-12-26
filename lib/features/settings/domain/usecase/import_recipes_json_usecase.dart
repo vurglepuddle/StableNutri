@@ -40,13 +40,17 @@ class ImportRecipesJsonUsecase {
     final file = File(picked.files.single.path!);
     final content = await file.readAsString(encoding: utf8);
 
+    return importContent(content);
+  }
+
+  Future<ImportRecipesJsonResult> importContent(String content) async {
     final parseResult = JsonRecipeImporter.parse(content);
 
     for (final recipe in parseResult.recipes) {
-      // SaveRecipeUseCase recomputes nutrition on save, matching the CSV
-      // and recipe-builder paths so values land identical regardless of
-      // entry point.
-      await _saveRecipeUseCase.save(recipe);
+      await _saveRecipeUseCase.save(
+        recipe,
+        totalWeightOverridden: recipe.hasManualWeight,
+      );
     }
 
     return ImportRecipesJsonResult(

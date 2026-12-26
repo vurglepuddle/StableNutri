@@ -1,3 +1,5 @@
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
+
 // Pure helpers behind the Trends cards — kept Flutter-free so they can be
 // unit-tested directly. The presentation layer decides what's "on track"
 // (it needs theme colours) and hands the resulting date set in here.
@@ -11,7 +13,7 @@
   DateTime windowStart,
   DateTime today,
 ) {
-  final total = today.difference(windowStart).inDays;
+  final total = CalendarDayCalc.daysBetween(windowStart, today);
   if (total < 0) return (current: 0, longest: 0);
 
   var longest = 0;
@@ -51,7 +53,8 @@ double? weightTrendRate(List<({DateTime date, double kg})> points) {
 
   final first = points.first.date;
   final xs = [
-    for (final p in points) p.date.difference(first).inDays.toDouble(),
+    for (final p in points)
+      CalendarDayCalc.daysBetween(first, p.date).toDouble(),
   ];
   final ys = [for (final p in points) p.kg];
   final n = points.length;

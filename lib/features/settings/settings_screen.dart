@@ -735,6 +735,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (shouldUpdate == true) {
       await _settingsBloc.setUsesImperialFoodUnits(selectedUsesImperial);
+      _trendsBloc.refresh();
       _settingsBloc.add(LoadSettingsEvent());
       _homeBloc.add(LoadItemsEvent());
       _diaryBloc.add(const LoadDiaryYearEvent());
@@ -798,6 +799,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (shouldUpdate == true) {
       await _settingsBloc.setUsesImperialHeightUnits(selectedUsesImperial);
+      _trendsBloc.refresh();
       _settingsBloc.add(LoadSettingsEvent());
       _profileBloc.add(LoadProfileEvent());
     }
@@ -946,8 +948,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  void _showKcalAdjustmentDialog(BuildContext context) {
-    showDialog(
+  Future<void> _showKcalAdjustmentDialog(BuildContext context) async {
+    final saved = await showDialog<bool>(
       context: context,
       builder: (context) => KcalAdjustmentDialog(
         settingsBloc: _settingsBloc,
@@ -955,6 +957,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         homeBloc: _homeBloc,
       ),
     );
+    if (saved == true) {
+      _trendsBloc.refresh();
+      _diaryBloc.add(const LoadDiaryYearEvent());
+      _calendarDayBloc.add(RefreshCalendarDayEvent());
+    }
   }
 
   String _dailyIntakeRangeSubtitle(
@@ -1040,6 +1047,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         unit: state.bodyWeightUnit,
         onSave: (lower, upper) async {
           await _settingsBloc.setWeightCorridor(lower, upper);
+          _trendsBloc.refresh();
           _settingsBloc.add(LoadSettingsEvent());
           _homeBloc.add(const LoadItemsEvent());
         },
@@ -1047,12 +1055,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showMacroSplitDialog(BuildContext context) {
-    showDialog(
+  Future<void> _showMacroSplitDialog(BuildContext context) async {
+    final saved = await showDialog<bool>(
       context: context,
       builder: (context) =>
           MacroSplitDialog(settingsBloc: _settingsBloc, homeBloc: _homeBloc),
     );
+    if (saved == true) {
+      _trendsBloc.refresh();
+      _diaryBloc.add(const LoadDiaryYearEvent());
+      _calendarDayBloc.add(RefreshCalendarDayEvent());
+    }
   }
 
   void _showPerMealKcalShareDialog(BuildContext context) {
@@ -1080,8 +1093,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showDayBoundaryDialog(BuildContext context) {
-    showDialog(
+  Future<void> _showDayBoundaryDialog(BuildContext context) async {
+    final saved = await showDialog<bool>(
       context: context,
       builder: (context) => DiaryDayBoundaryDialog(
         settingsBloc: _settingsBloc,
@@ -1089,6 +1102,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         calendarDayBloc: _calendarDayBloc,
       ),
     );
+    if (saved == true) {
+      _trendsBloc.refresh();
+      _diaryBloc.add(const LoadDiaryYearEvent());
+    }
   }
 
   void _showExportImportDialog(BuildContext context) {
@@ -1263,6 +1280,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'uk': 'Українська',
     'zh': '中文',
     'pl': 'Polski',
+    'ru': 'Русский',
     'sk': 'Slovenčina',
   };
 
@@ -1279,6 +1297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return AlertDialog(
           contentPadding: EdgeInsets.zero,
           title: Text(S.of(context).settingsLanguageLabel),
+          scrollable: true,
           content: StatefulBuilder(
             builder:
                 (

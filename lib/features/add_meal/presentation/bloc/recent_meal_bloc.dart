@@ -24,13 +24,17 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
       emit(RecentMealLoadingState());
       try {
         final config = await _getConfigUsecase.getConfig();
+        final offset = DayBoundaryCalc.totalMinutesOf(
+          config.dayStartOffsetHours,
+          config.dayStartOffsetMinutes,
+        );
+        final day = event.day;
         final recentIntake = await _getIntakeUsecase.getRecentIntake(
           preferredType: event.intakeType,
-          referenceDay: event.day,
-          dayStartOffsetMinutes: DayBoundaryCalc.totalMinutesOf(
-            config.dayStartOffsetHours,
-            config.dayStartOffsetMinutes,
-          ),
+          referenceDay: day == null
+              ? null
+              : DayBoundaryCalc.logicalDayOfEntry(day, offset),
+          dayStartOffsetMinutes: offset,
         );
         final searchString = (event.searchString).toLowerCase();
 

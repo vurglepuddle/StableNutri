@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -156,12 +157,14 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
     }
   }
 
-  String _formatGoal(double value) =>
-      value >= 10 ? value.round().toString() : value.toStringAsFixed(1);
+  String _formatGoal(double value) => value == value.roundToDouble()
+      ? value.round().toString()
+      : value.toStringAsFixed(1);
 
   Future<void> _load() async {
     final user = await widget.profileBloc.getUser();
-    final today = await widget.settingsBloc.getTodayTrackedDay(DateTime.now());
+    final day = await widget.settingsBloc.getCurrentLogicalDay();
+    final today = await widget.settingsBloc.getTodayTrackedDay(day);
     if (!mounted) return;
     setState(() {
       _user = user;
@@ -233,9 +236,10 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
     // nutrient values onto it. updateTrackedDay creates the row from
     // current macro goals if missing, or refreshes the macro columns
     // on the existing one.
-    await widget.settingsBloc.updateTrackedDay(DateTime.now());
+    final day = await widget.settingsBloc.getCurrentLogicalDay();
+    await widget.settingsBloc.updateTrackedDay(day);
     await widget.settingsBloc.setTodayNutrientGoals(
-      DateTime.now(),
+      day,
       fibreGoal: _fibre,
       satFatGoal: _satFat,
       sugarsGoal: _sugars,
@@ -307,13 +311,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   divisions: _fibreDivisions,
                   controller: _fibreController,
                   identifier: 'nutrient-fibre-slider',
-                  onSliderChanged: (v) => setState(() => _fibre = v),
-                  onTextSubmitted: () => _applyText(
-                    _fibreController,
-                    _fibreMin,
-                    _fibreMax,
-                    (v) => _fibre = v,
-                  ),
+                  onValueChanged: (v) => setState(() => _fibre = v),
                 ),
                 _NutrientRow(
                   label: s.settingsSaturatedFatGoalLabel,
@@ -324,13 +322,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   divisions: _satFatDivisions,
                   controller: _satFatController,
                   identifier: 'nutrient-sat-fat-slider',
-                  onSliderChanged: (v) => setState(() => _satFat = v),
-                  onTextSubmitted: () => _applyText(
-                    _satFatController,
-                    _satFatMin,
-                    _satFatMax,
-                    (v) => _satFat = v,
-                  ),
+                  onValueChanged: (v) => setState(() => _satFat = v),
                 ),
                 _NutrientRow(
                   label: s.settingsSugarsGoalLabel,
@@ -341,13 +333,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   divisions: _sugarsDivisions,
                   controller: _sugarsController,
                   identifier: 'nutrient-sugars-slider',
-                  onSliderChanged: (v) => setState(() => _sugars = v),
-                  onTextSubmitted: () => _applyText(
-                    _sugarsController,
-                    _sugarsMin,
-                    _sugarsMax,
-                    (v) => _sugars = v,
-                  ),
+                  onValueChanged: (v) => setState(() => _sugars = v),
                 ),
                 _NutrientRow(
                   label: s.settingsSodiumGoalLabel,
@@ -359,13 +345,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   controller: _sodiumController,
                   unit: 'mg',
                   identifier: 'nutrient-sodium-slider',
-                  onSliderChanged: (v) => setState(() => _sodium = v),
-                  onTextSubmitted: () => _applyText(
-                    _sodiumController,
-                    _sodiumMin,
-                    _sodiumMax,
-                    (v) => _sodium = v,
-                  ),
+                  onValueChanged: (v) => setState(() => _sodium = v),
                 ),
                 _NutrientRow(
                   label: s.settingsCalciumGoalLabel,
@@ -377,13 +357,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   controller: _calciumController,
                   unit: 'mg',
                   identifier: 'nutrient-calcium-slider',
-                  onSliderChanged: (v) => setState(() => _calcium = v),
-                  onTextSubmitted: () => _applyText(
-                    _calciumController,
-                    _calciumMin,
-                    _calciumMax,
-                    (v) => _calcium = v,
-                  ),
+                  onValueChanged: (v) => setState(() => _calcium = v),
                 ),
                 _NutrientRow(
                   label: s.settingsIronGoalLabel,
@@ -396,14 +370,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   unit: 'mg',
                   decimalStep: true,
                   identifier: 'nutrient-iron-slider',
-                  onSliderChanged: (v) => setState(() => _iron = v),
-                  onTextSubmitted: () => _applyText(
-                    _ironController,
-                    _ironMin,
-                    _ironMax,
-                    (v) => _iron = v,
-                    decimalStep: true,
-                  ),
+                  onValueChanged: (v) => setState(() => _iron = v),
                 ),
                 _NutrientRow(
                   label: s.settingsPotassiumGoalLabel,
@@ -415,13 +382,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   controller: _potassiumController,
                   unit: 'mg',
                   identifier: 'nutrient-potassium-slider',
-                  onSliderChanged: (v) => setState(() => _potassium = v),
-                  onTextSubmitted: () => _applyText(
-                    _potassiumController,
-                    _potassiumMin,
-                    _potassiumMax,
-                    (v) => _potassium = v,
-                  ),
+                  onValueChanged: (v) => setState(() => _potassium = v),
                 ),
                 _NutrientRow(
                   label: s.settingsMagnesiumGoalLabel,
@@ -433,13 +394,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   controller: _magnesiumController,
                   unit: 'mg',
                   identifier: 'nutrient-magnesium-slider',
-                  onSliderChanged: (v) => setState(() => _magnesium = v),
-                  onTextSubmitted: () => _applyText(
-                    _magnesiumController,
-                    _magnesiumMin,
-                    _magnesiumMax,
-                    (v) => _magnesium = v,
-                  ),
+                  onValueChanged: (v) => setState(() => _magnesium = v),
                 ),
                 _NutrientRow(
                   label: s.settingsVitaminDGoalLabel,
@@ -452,14 +407,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   unit: 'µg',
                   decimalStep: true,
                   identifier: 'nutrient-vitamin-d-slider',
-                  onSliderChanged: (v) => setState(() => _vitaminD = v),
-                  onTextSubmitted: () => _applyText(
-                    _vitaminDController,
-                    _vitaminDMin,
-                    _vitaminDMax,
-                    (v) => _vitaminD = v,
-                    decimalStep: true,
-                  ),
+                  onValueChanged: (v) => setState(() => _vitaminD = v),
                 ),
                 _NutrientRow(
                   label: s.settingsVitaminB12GoalLabel,
@@ -473,38 +421,12 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   unit: 'µg',
                   decimalStep: true,
                   identifier: 'nutrient-vitamin-b12-slider',
-                  onSliderChanged: (v) => setState(() => _vitaminB12 = v),
-                  onTextSubmitted: () => _applyText(
-                    _vitaminB12Controller,
-                    _vitaminB12Min,
-                    _vitaminB12Max,
-                    (v) => _vitaminB12 = v,
-                    decimalStep: true,
-                  ),
+                  onValueChanged: (v) => setState(() => _vitaminB12 = v),
                 ),
                 const SizedBox(height: 32),
               ],
             ),
     );
-  }
-
-  /// Direct text-input clamp: malformed parses ignore the input and
-  /// leave the slider where it was; valid ones snap into the row's
-  /// declared min/max range.
-  void _applyText(
-    TextEditingController controller,
-    double min,
-    double max,
-    void Function(double) setter, {
-    bool decimalStep = false,
-  }) {
-    final parsed = double.tryParse(controller.text);
-    if (parsed == null) return;
-    final clamped = parsed.clamp(min, max).toDouble();
-    setState(() => setter(clamped));
-    controller.text = decimalStep
-        ? clamped.toStringAsFixed(1)
-        : clamped.round().toString();
   }
 }
 
@@ -519,8 +441,7 @@ class _NutrientRow extends StatelessWidget {
   final String identifier;
   final String unit;
   final bool decimalStep;
-  final ValueChanged<double> onSliderChanged;
-  final VoidCallback onTextSubmitted;
+  final ValueChanged<double> onValueChanged;
 
   const _NutrientRow({
     required this.label,
@@ -531,8 +452,7 @@ class _NutrientRow extends StatelessWidget {
     required this.divisions,
     required this.controller,
     required this.identifier,
-    required this.onSliderChanged,
-    required this.onTextSubmitted,
+    required this.onValueChanged,
     this.unit = 'g',
     this.decimalStep = false,
   });
@@ -558,11 +478,7 @@ class _NutrientRow extends StatelessWidget {
                     decimal: decimalStep,
                   ),
                   inputFormatters: decimalStep
-                      ? [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d*'),
-                          ),
-                        ]
+                      ? CustomTextInputFormatter.doubleOnly(maxDecimals: 1)
                       : [FilteringTextInputFormatter.digitsOnly],
                   textAlign: TextAlign.right,
                   decoration: InputDecoration(
@@ -573,8 +489,22 @@ class _NutrientRow extends StatelessWidget {
                       vertical: 12,
                     ),
                   ),
-                  onSubmitted: (_) => onTextSubmitted(),
-                  onEditingComplete: onTextSubmitted,
+                  // Update the model as soon as the user types. Save does
+                  // not require Done and untouched defaults stay null.
+                  onChanged: (text) {
+                    final parsed = double.tryParse(text);
+                    if (parsed == null || !parsed.isFinite) return;
+                    onValueChanged(parsed.clamp(min, max).toDouble());
+                  },
+                  onSubmitted: (text) {
+                    final parsed = double.tryParse(text);
+                    final amount = parsed == null || !parsed.isFinite
+                        ? clamped
+                        : parsed.clamp(min, max);
+                    controller.text = decimalStep
+                        ? amount.toStringAsFixed(1)
+                        : amount.round().toString();
+                  },
                 ),
               ),
             ],
@@ -604,7 +534,7 @@ class _NutrientRow extends StatelessWidget {
                 controller.text = decimalStep
                     ? snapped.toStringAsFixed(1)
                     : snapped.round().toString();
-                onSliderChanged(snapped);
+                onValueChanged(snapped);
               },
             ),
           ),

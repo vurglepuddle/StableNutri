@@ -11,6 +11,9 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/stable_range_calc.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/water_format.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -73,6 +76,7 @@ class _TrendsView extends StatelessWidget {
           ),
           children: [
             _StreakCard(
+              today: state.logicalToday,
               days: state.days,
               priorWeek: state.priorWeek,
               rangeDays: state.windowDays,
@@ -89,6 +93,7 @@ class _TrendsView extends StatelessWidget {
             _RangeSelector(rangeDays: state.rangeDays),
             const SizedBox(height: Dimens.spacing16),
             _CaloriesTrendCard(
+              today: state.logicalToday,
               days: state.days,
               rangeDays: state.windowDays,
               palette: palette,
@@ -98,7 +103,9 @@ class _TrendsView extends StatelessWidget {
             const SizedBox(height: Dimens.spacing16),
             if (state.showWaterTracking) ...[
               _WaterTrendCard(
+                today: state.logicalToday,
                 waterByDay: state.waterByDay,
+                imperial: state.usesImperialFoodUnits,
                 goalMl: state.waterGoalMl,
                 rangeDays: state.windowDays,
                 palette: palette,
@@ -159,11 +166,13 @@ class _RangeSelector extends StatelessWidget {
 }
 
 class _StreakCard extends StatelessWidget {
+  final DateTime today;
   final List<TrackedDayEntity> days;
   final List<TrackedDayEntity> priorWeek;
   final int rangeDays;
   final AppPalette palette;
   const _StreakCard({
+    required this.today,
     required this.days,
     required this.priorWeek,
     required this.rangeDays,
@@ -175,8 +184,6 @@ class _StreakCard extends StatelessWidget {
     final accent = Theme.of(context).colorScheme.primary;
     final errorColor = Theme.of(context).colorScheme.error;
     final text = Theme.of(context).textTheme;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
     final windowStart = DateTime(
       today.year,
       today.month,
@@ -290,10 +297,12 @@ class _WeekDeltaChip extends StatelessWidget {
 }
 
 class _CaloriesTrendCard extends StatelessWidget {
+  final DateTime today;
   final List<TrackedDayEntity> days;
   final int rangeDays;
   final AppPalette palette;
   const _CaloriesTrendCard({
+    required this.today,
     required this.days,
     required this.rangeDays,
     required this.palette,
@@ -303,8 +312,8 @@ class _CaloriesTrendCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final accent = Theme.of(context).colorScheme.primary;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final energyUnit = EnergyDisplay.unitLabel(context);
+    final factor = EnergyDisplay.convert(context, 1);
     final byDay = {
       for (final d in days) DateTime(d.day.year, d.day.month, d.day.day): d,
     };
@@ -312,10 +321,10 @@ class _CaloriesTrendCard extends StatelessWidget {
     final spots = <FlSpot>[];
     final goals = <double>[];
     for (int i = 0; i < rangeDays; i++) {
-      final day = today.subtract(Duration(days: rangeDays - 1 - i));
+      final day = CalendarDayCalc.addDays(today, i + 1 - rangeDays);
       final d = byDay[DateTime(day.year, day.month, day.day)];
-      spots.add(FlSpot(i.toDouble(), d?.caloriesTracked ?? 0));
-      if (d != null && d.calorieGoal > 0) goals.add(d.calorieGoal);
+      spots.add(FlSpot(i.toDouble(), (d?.caloriesTracked ?? 0) * factor));
+      if (d != null && d.calorieGoal > 0) goals.add(d.calorieGoal * factor);
     }
     final avgGoal = goals.isEmpty
         ? 0.0
@@ -329,10 +338,13 @@ class _CaloriesTrendCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(S.of(context).trendsCaloriesLabel, style: text.titleMedium),
+          Text(
+            '${S.of(context).mealEnergyLabel} ($energyUnit)',
+            style: text.titleMedium,
+          ),
           const SizedBox(height: Dimens.spacing20),
           Semantics(
-            label: S.of(context).trendsCaloriesLabel,
+            label: '${S.of(context).mealEnergyLabel} ($energyUnit)',
             child: SizedBox(
               height: 140,
               child: LineChart(
@@ -349,7 +361,7 @@ class _CaloriesTrendCard extends StatelessWidget {
                       getTooltipItems: (spots) => [
                         for (final s in spots)
                           LineTooltipItem(
-                            s.y.toInt().toString(),
+                            '${s.y.round()} $energyUnit',
                             text.labelMedium ?? const TextStyle(),
                           ),
                       ],
@@ -394,13 +406,17 @@ class _CaloriesTrendCard extends StatelessWidget {
 }
 
 class _WaterTrendCard extends StatelessWidget {
+  final DateTime today;
   final Map<DateTime, int> waterByDay;
   final int goalMl;
+  final bool imperial;
   final int rangeDays;
   final AppPalette palette;
   const _WaterTrendCard({
+    required this.today,
     required this.waterByDay,
     required this.goalMl,
+    required this.imperial,
     required this.rangeDays,
     required this.palette,
   });
@@ -410,29 +426,31 @@ class _WaterTrendCard extends StatelessWidget {
     final strings = S.of(context);
     final text = Theme.of(context).textTheme;
     final color = palette.proteinColor;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final unit = imperial ? strings.flOzUnit : strings.mlLabel;
+    double display(int ml) =>
+        imperial ? UnitCalc.mlToFlOz(ml.toDouble()) : ml.toDouble();
+    final goal = display(goalMl);
     final spots = <FlSpot>[];
     var sum = 0;
     var loggedDays = 0;
     for (int i = 0; i < rangeDays; i++) {
-      final day = today.subtract(Duration(days: rangeDays - 1 - i));
+      final day = CalendarDayCalc.addDays(today, i + 1 - rangeDays);
       final ml = waterByDay[DateTime(day.year, day.month, day.day)] ?? 0;
-      spots.add(FlSpot(i.toDouble(), ml.toDouble()));
+      spots.add(FlSpot(i.toDouble(), display(ml)));
       if (ml > 0) {
         sum += ml;
         loggedDays++;
       }
     }
     final avg = loggedDays == 0 ? 0 : (sum / loggedDays).round();
-    final averageLabel = strings.waterTotalLabel(
-      WaterFormat.litresText(avg),
-      WaterFormat.litresText(goalMl),
-    );
+    final averageLabel = imperial
+        ? '${display(avg).round()} / ${goal.round()} $unit'
+        : strings.waterTotalLabel(
+            WaterFormat.litresText(avg),
+            WaterFormat.litresText(goalMl),
+          );
     final maxWater = spots.fold<double>(0, (m, s) => s.y > m ? s.y : m);
-    final maxY =
-        [maxWater, goalMl.toDouble()].reduce((a, b) => a > b ? a : b) * 1.15 +
-        1;
+    final maxY = [maxWater, goal].reduce((a, b) => a > b ? a : b) * 1.15 + 1;
 
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
@@ -444,11 +462,13 @@ class _WaterTrendCard extends StatelessWidget {
               Expanded(
                 child: Text(strings.trendsWaterLabel, style: text.titleMedium),
               ),
-              Text(
-                averageLabel,
-                style: text.bodySmall?.copyWith(
-                  color: palette.textMuted,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  averageLabel,
+                  style: text.bodySmall?.copyWith(
+                    color: palette.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -472,7 +492,7 @@ class _WaterTrendCard extends StatelessWidget {
                       getTooltipItems: (spots) => [
                         for (final s in spots)
                           LineTooltipItem(
-                            s.y.toInt().toString(),
+                            '${s.y.round()} $unit',
                             text.labelMedium ?? const TextStyle(),
                           ),
                       ],
@@ -483,7 +503,7 @@ class _WaterTrendCard extends StatelessWidget {
                       : ExtraLinesData(
                           horizontalLines: [
                             HorizontalLine(
-                              y: goalMl.toDouble(),
+                              y: goal,
                               color: palette.textMuted,
                               strokeWidth: 1.2,
                               dashArray: const [6, 4],
@@ -532,19 +552,29 @@ class _MacrosTrendCard extends StatelessWidget {
       (
         S.of(context).carbsLabel,
         _avg(days.map((d) => d.carbsTracked)),
-        _avg(days.map((d) => d.carbsGoal)),
+        _avg(
+          days
+              .map((d) => d.carbsGoal)
+              .where((goal) => goal != null && goal > 0),
+        ),
         palette.carbs,
       ),
       (
         S.of(context).fatLabel,
         _avg(days.map((d) => d.fatTracked)),
-        _avg(days.map((d) => d.fatGoal)),
+        _avg(
+          days.map((d) => d.fatGoal).where((goal) => goal != null && goal > 0),
+        ),
         palette.fat,
       ),
       (
         S.of(context).proteinLabel,
         _avg(days.map((d) => d.proteinTracked)),
-        _avg(days.map((d) => d.proteinGoal)),
+        _avg(
+          days
+              .map((d) => d.proteinGoal)
+              .where((goal) => goal != null && goal > 0),
+        ),
         palette.protein,
       ),
     ];

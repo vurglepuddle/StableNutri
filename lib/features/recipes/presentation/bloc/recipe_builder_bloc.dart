@@ -15,6 +15,8 @@ class RecipeBuilderBloc extends Bloc<RecipeBuilderEvent, RecipeBuilderState> {
   final ComputeRecipeNutritionUseCase _computeUseCase;
   final SaveRecipeUseCase _saveUseCase;
 
+  RecipeEntity? _existing;
+
   RecipeBuilderBloc(this._computeUseCase, this._saveUseCase)
     : super(RecipeBuilderState.initial()) {
     on<InitializeBuilderEvent>(_onInitialize);
@@ -36,6 +38,10 @@ class RecipeBuilderBloc extends Bloc<RecipeBuilderEvent, RecipeBuilderState> {
     on<UpdateIngredientEvent>(_onUpdateIngredient);
     on<RemoveIngredientEvent>(_onRemoveIngredient);
     on<UpdateTotalWeightEvent>(_onUpdateTotalWeight);
+    on<ResetTotalWeightEvent>((event, emit) {
+      emit(state.copyWith(totalWeightOverridden: false));
+      _recompute(emit);
+    });
     on<SaveRecipeEvent>(_onSave);
   }
 
@@ -43,6 +49,7 @@ class RecipeBuilderBloc extends Bloc<RecipeBuilderEvent, RecipeBuilderState> {
     InitializeBuilderEvent event,
     Emitter<RecipeBuilderState> emit,
   ) {
+    _existing = event.existing?.id.isNotEmpty == true ? event.existing : null;
     if (event.existing == null) {
       // Generate the recipe id eagerly so any photo the user attaches
       // before they hit save can be filed under the correct filename
@@ -64,7 +71,7 @@ class RecipeBuilderBloc extends Bloc<RecipeBuilderEvent, RecipeBuilderState> {
           servingsCount: r.servingsCount,
           ingredients: r.ingredients,
           totalWeightG: r.totalWeightG,
-          totalWeightOverridden: false,
+          totalWeightOverridden: r.hasManualWeight,
           aggregatedNutrimentsPer100: r.aggregatedNutrimentsPer100,
           isExistingRecipe: !isDuplicate,
           tags: r.tags,
@@ -199,7 +206,7 @@ class RecipeBuilderBloc extends Bloc<RecipeBuilderEvent, RecipeBuilderState> {
       emit(state.copyWith(saveError: SaveError.needsIngredients));
       return;
     }
-    if (state.totalWeightG <= 0) {
+    if (!state.totalWeightG.isFinite || state.totalWeightG <= 0) {
       emit(state.copyWith(saveError: SaveError.invalidTotalWeight));
       return;
     }
@@ -216,7 +223,9 @@ class RecipeBuilderBloc extends Bloc<RecipeBuilderEvent, RecipeBuilderState> {
         ingredients: state.ingredients,
         totalWeightG: state.totalWeightG,
         aggregatedNutrimentsPer100: state.aggregatedNutrimentsPer100,
-        createdAt: state.isExistingRecipe ? now : now,
+        createdAt: _existing?.createdAt ?? now,
+        isFavorite: _existing?.isFavorite ?? false,
+        isRescue: _existing?.isRescue ?? false,
         updatedAt: now,
         servingsCount: state.servingsCount,
         tags: state.tags,

@@ -38,14 +38,17 @@ class ImportRecipesCsvUsecase {
     final file = File(picked.files.single.path!);
     final content = await file.readAsString(encoding: utf8);
 
+    return importContent(content);
+  }
+
+  Future<ImportRecipesCsvResult> importContent(String content) async {
     final parseResult = CsvRecipeImporter.parse(content);
 
     for (final recipe in parseResult.recipes) {
-      // The CSV importer pre-computes nutrition, but SaveRecipeUseCase
-      // recomputes on save anyway — that's intentional, so the same code
-      // path runs whether the recipe came from CSV import, the builder,
-      // or QR import.
-      await _saveRecipeUseCase.save(recipe);
+      await _saveRecipeUseCase.save(
+        recipe,
+        totalWeightOverridden: recipe.hasManualWeight,
+      );
     }
 
     return ImportRecipesCsvResult(

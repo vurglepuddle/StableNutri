@@ -159,7 +159,7 @@ class JsonRecipeImporter {
         }
 
         final amount = _asDouble(ing[_kIngAmount]);
-        if (amount == null || amount <= 0) {
+        if (amount == null || !amount.isFinite || amount <= 0) {
           errors.add(
             'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "amount" must be a positive number',
           );
@@ -177,7 +177,7 @@ class JsonRecipeImporter {
         }
 
         final kcal100 = _asDouble(ing[_kIngKcal]);
-        if (kcal100 == null) {
+        if (kcal100 == null || !kcal100.isFinite) {
           errors.add(
             'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "kcalPer100" must be a number',
           );
@@ -233,7 +233,18 @@ class JsonRecipeImporter {
 
       final description = _asString(entry[_kDescription])?.trim();
       final servingsCount = _asInt(entry[_kServings]);
-      final totalWeightOverride = _asDouble(entry[_kTotalWeight]);
+      final rawWeight = entry[_kTotalWeight];
+      final totalWeightOverride = _asDouble(rawWeight);
+      if (rawWeight != null &&
+          rawWeight.toString().trim().isNotEmpty &&
+          (totalWeightOverride == null ||
+              !totalWeightOverride.isFinite ||
+              totalWeightOverride <= 0)) {
+        errors.add(
+          'Recipe $entryNum ($name): "totalWeight" must be a positive finite number',
+        );
+        continue;
+      }
 
       final tags = <String>[];
       final rawTags = entry[_kTags];

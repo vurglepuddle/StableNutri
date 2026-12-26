@@ -1,5 +1,6 @@
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/trends/domain/weekly_nutrients.dart';
 import 'package:equatable/equatable.dart';
@@ -28,6 +29,11 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
 
   final IntakeRepository? intakeRepository;
 
+  int _rangeDays = 7;
+
+  /// Keep the selected range while settings refresh the visible charts.
+  void refresh() => add(LoadTrendsEvent(rangeDays: _rangeDays));
+
   TrendsBloc(
     this._getTrackedDayUsecase,
     this._getWeightLogUsecase,
@@ -38,20 +44,33 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
     this.intakeRepository,
   }) : super(const TrendsInitial()) {
     on<LoadTrendsEvent>((event, emit) async {
+      _rangeDays = event.rangeDays;
       emit(const TrendsLoading());
       try {
-        final now = DateTime.now();
-        final today = DateTime(now.year, now.month, now.day);
+        final config = await _getConfigUsecase.getConfig();
+        final offset = config.dayStartOffsetTotalMinutes;
+        final now = DayBoundaryCalc.clock();
+        final today = DayBoundaryCalc.logicalDayOfMinutes(now, offset);
+        final calendarToday = DateTime(now.year, now.month, now.day);
         // Today's tracked day is stamped with the time it was created, so the
         // range end must cover the whole day or today drops out of the result
         // (the range filter is inclusive but compares against this instant).
-        final endOfToday = DateTime(now.year, now.month, now.day, 23, 59, 59);
+        final endOfToday = DateTime(
+          today.year,
+          today.month,
+          today.day,
+          23,
+          59,
+          59,
+          999,
+          999,
+        );
         // rangeDays 0 is the "All" chip: pull a wide window and let the actual
         // span fall out of the earliest data point below.
         final isAll = event.rangeDays == 0;
         final fetchDays = isAll ? 3650 : event.rangeDays;
         final days = await _getTrackedDayUsecase.getTrackedDaysByRange(
-          today.subtract(Duration(days: fetchDays - 1)),
+          CalendarDayCalc.addDays(today, 1 - fetchDays),
           endOfToday,
         );
         // The full weight history; the chart windows it for display. This
@@ -64,32 +83,34 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         measurements.sort((a, b) => a.date.compareTo(b.date));
         // The 7 days before this week, for a week-over-week consistency delta.
         final priorWeek = await _getTrackedDayUsecase.getTrackedDaysByRange(
-          today.subtract(const Duration(days: 13)),
-          DateTime(now.year, now.month, now.day - 7, 23, 59, 59),
+          CalendarDayCalc.addDays(today, -13),
+          DateTime(
+            today.year,
+            today.month,
+            today.day - 7,
+            23,
+            59,
+            59,
+            999,
+            999,
+          ),
         );
         final user = await _getUserUsecase.getUserData();
-        final config = await _getConfigUsecase.getConfig();
 
         final intakes = await intakeRepository?.getAllIntakesDBO();
         final weeklyNutrients = intakes == null
             ? null
             : WeeklyNutrients.calculate(
                 intakes.map(IntakeEntity.fromIntakeDBO),
-                endDay: DayBoundaryCalc.currentLogicalDayLabel(
-                  config.dayStartOffsetHours,
-                  config.dayStartOffsetMinutes,
-                ),
-                offsetMinutes: DayBoundaryCalc.totalMinutesOf(
-                  config.dayStartOffsetHours,
-                  config.dayStartOffsetMinutes,
-                ),
+                endDay: today,
+                offsetMinutes: offset,
               );
 
-        // Water totalled per calendar day; the card fills missing days with 0.
+        // Water totalled per diary day; the card fills missing days with 0.
         final waterEntries = await _getWaterIntakeUsecase.getAllEntries();
         final waterByDay = <DateTime, int>{};
         for (final e in waterEntries) {
-          final d = DateTime(e.dateTime.year, e.dateTime.month, e.dateTime.day);
+          final d = DayBoundaryCalc.logicalDayOfMinutes(e.dateTime, offset);
           waterByDay[d] = (waterByDay[d] ?? 0) + e.amountMl;
         }
 
@@ -101,7 +122,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         if (!isAll) {
           windowDays = event.rangeDays;
         } else {
+          // Weight and body measurements use calendar dates. Before the
+          // diary rolls over, All still needs their first day on the plot.
           DateTime? earliest;
+          final shift = CalendarDayCalc.daysBetween(today, calendarToday);
           void consider(DateTime d) {
             if (earliest == null || d.isBefore(earliest!)) earliest = d;
           }
@@ -110,16 +134,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
             consider(DateTime(d.day.year, d.day.month, d.day.day));
           }
           for (final w in weight) {
-            consider(DateTime(w.date.year, w.date.month, w.date.day));
+            consider(CalendarDayCalc.addDays(w.date, -shift));
           }
           for (final measurement in measurements) {
-            consider(
-              DateTime(
-                measurement.date.year,
-                measurement.date.month,
-                measurement.date.day,
-              ),
-            );
+            consider(CalendarDayCalc.addDays(measurement.date, -shift));
           }
           // Hidden water must not stretch the charts that are shown.
           if (config.showWaterTracking) {
@@ -129,11 +147,16 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           }
           windowDays = earliest == null
               ? 30 // no data yet: a sensible empty-chart width
-              : (today.difference(earliest!).inDays + 1).clamp(2, 3650);
+              : (CalendarDayCalc.daysBetween(earliest!, today) + 1).clamp(
+                  2,
+                  3650,
+                );
         }
 
         emit(
           TrendsLoaded(
+            logicalToday: today,
+            usesImperialFoodUnits: config.usesImperialFoodUnits,
             weeklyNutrients: weeklyNutrients,
             nutrientVisibility: config.nutrientPanelVisibility,
             rangeDays: event.rangeDays,

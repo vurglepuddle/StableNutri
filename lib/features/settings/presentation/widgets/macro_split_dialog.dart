@@ -110,6 +110,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
   }
 
   void _syncControllers() {
+    _pendingEdit = null;
     final rounded = roundMacroPercentsToHundred(
       _carbsPct,
       _proteinPct,
@@ -157,21 +158,11 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
     _syncControllers();
   }
 
-  void _applyTextInput(
-    TextEditingController controller,
-    double currentValue,
-    void Function(double) setter,
-  ) {
-    final parsed = int.tryParse(controller.text);
-    if (parsed == null || parsed < 5 || parsed > 90) {
-      _syncControllers();
-      return;
-    }
-    setState(() => setter(parsed.toDouble()));
-    _syncControllers();
-  }
+  // The iOS number pad may close without submitting the field.
+  VoidCallback? _pendingEdit;
 
   Future<void> _save() async {
+    _pendingEdit?.call();
     // [_redistribute] leaves fractional percentages (e.g. 14.625), and
     // setMacroGoals stores via toInt()/100 — passing the raw doubles
     // truncates each share, so a split the dialog shows as 100% could
@@ -186,11 +177,12 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
       rounded.$2.toDouble(),
       rounded.$3.toDouble(),
     );
+    final day = await widget.settingsBloc.getCurrentLogicalDay();
+    await widget.settingsBloc.updateTrackedDay(day);
     widget.settingsBloc.add(LoadSettingsEvent());
     widget.homeBloc.add(const LoadItemsEvent());
-    await widget.settingsBloc.updateTrackedDay(DateTime.now());
     if (!mounted) return;
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(true);
   }
 
   @override
@@ -262,11 +254,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
                       ),
                     ),
                     onSliderEnd: _syncControllers,
-                    onTextSubmitted: () => _applyTextInput(
-                      _carbsController,
-                      _carbsPct,
-                      (v) => _carbsPct = v,
-                    ),
+                    onTextEdited: (apply) => _pendingEdit = apply,
                   ),
                   _MacroRow(
                     label: s.proteinLabel,
@@ -286,11 +274,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
                       ),
                     ),
                     onSliderEnd: _syncControllers,
-                    onTextSubmitted: () => _applyTextInput(
-                      _proteinController,
-                      _proteinPct,
-                      (v) => _proteinPct = v,
-                    ),
+                    onTextEdited: (apply) => _pendingEdit = apply,
                   ),
                   _MacroRow(
                     label: s.fatLabel,
@@ -310,11 +294,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
                       ),
                     ),
                     onSliderEnd: _syncControllers,
-                    onTextSubmitted: () => _applyTextInput(
-                      _fatController,
-                      _fatPct,
-                      (v) => _fatPct = v,
-                    ),
+                    onTextEdited: (apply) => _pendingEdit = apply,
                   ),
                 ],
               ),
@@ -344,7 +324,7 @@ class _MacroRow extends StatelessWidget {
   final String semanticIdentifier;
   final ValueChanged<double> onSliderChanged;
   final VoidCallback onSliderEnd;
-  final VoidCallback onTextSubmitted;
+  final ValueChanged<VoidCallback> onTextEdited;
 
   const _MacroRow({
     required this.label,
@@ -354,8 +334,17 @@ class _MacroRow extends StatelessWidget {
     required this.semanticIdentifier,
     required this.onSliderChanged,
     required this.onSliderEnd,
-    required this.onTextSubmitted,
+    required this.onTextEdited,
   });
+
+  void _applyText() {
+    final parsed = int.tryParse(controller.text);
+    if (parsed == null || parsed < 5 || parsed > 90) {
+      onSliderEnd();
+      return;
+    }
+    onSliderChanged(parsed.toDouble());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -382,8 +371,8 @@ class _MacroRow extends StatelessWidget {
                     vertical: 12,
                   ),
                 ),
-                onSubmitted: (_) => onTextSubmitted(),
-                onEditingComplete: onTextSubmitted,
+                onSubmitted: (_) => _applyText(),
+                onChanged: (_) => onTextEdited(_applyText),
               ),
             ),
           ],

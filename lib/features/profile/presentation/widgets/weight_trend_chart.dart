@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/presentation/widgets/chart_value_axis.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -50,16 +52,18 @@ class WeightTrendChart extends StatelessWidget {
     final theme = Theme.of(context);
     final lineColor = theme.colorScheme.primary;
 
-    final now = DateTime.now();
+    final now = DayBoundaryCalc.clock();
     final today = DateTime(now.year, now.month, now.day);
     // windowDays days ending today (today sits at the right edge), matching
     // how the calorie/water charts window their range.
-    final windowStart = today.subtract(Duration(days: windowDays - 1));
+    final windowStart = CalendarDayCalc.addDays(today, 1 - windowDays);
 
     final inWindow =
         entries
             .where(
-              (e) => !e.date.isBefore(windowStart) && !e.date.isAfter(today),
+              (e) =>
+                  !e.date.isBefore(windowStart) &&
+                  CalendarDayCalc.daysBetween(e.date, today) >= 0,
             )
             .toList()
           ..sort((a, b) => a.date.compareTo(b.date));
@@ -86,8 +90,8 @@ class WeightTrendChart extends StatelessWidget {
     final spots = <FlSpot>[
       for (final entry in inWindow)
         FlSpot(
-          // x = days since the window start, so today sits at x = windowDays.
-          entry.date.difference(windowStart).inDays.toDouble(),
+          // x = days since the window start, so today sits at x = windowDays - 1.
+          CalendarDayCalc.daysBetween(windowStart, entry.date).toDouble(),
           _toChartY(entry.weightKg),
         ),
     ];
@@ -174,6 +178,10 @@ class WeightTrendChart extends StatelessWidget {
                   : DateFormat.Md(localeTag);
               labelSize = measureDates(dateFormat);
             }
+            // A pair of numeric dates can still be wider than the plot
+            // once the y axis has taken its share. Use the entire width
+            // underneath it in that case, preserving the user's text size.
+            final separateDates = labelSize.width * 2 + 16 > plotWidth;
             final labelCount = (plotWidth / (labelSize.width + 16))
                 .floor()
                 .clamp(2, 6);
@@ -182,7 +190,7 @@ class WeightTrendChart extends StatelessWidget {
                 .ceilToDouble()
                 .clamp(1, double.infinity)
                 .toDouble();
-            return LineChart(
+            final chart = LineChart(
               LineChartData(
                 minX: 0,
                 maxX: (windowDays - 1).toDouble(),
@@ -210,7 +218,7 @@ class WeightTrendChart extends StatelessWidget {
                   leftTitles: AxisTitles(sideTitles: valueAxis.titles),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
-                      showTitles: true,
+                      showTitles: !separateDates,
                       reservedSize: labelSize.height + 12,
                       interval: labelInterval,
                       getTitlesWidget: (value, meta) {
@@ -221,8 +229,9 @@ class WeightTrendChart extends StatelessWidget {
                             maxX - value < labelInterval * 0.8) {
                           return const SizedBox.shrink();
                         }
-                        final day = windowStart.add(
-                          Duration(days: value.round()),
+                        final day = CalendarDayCalc.addDays(
+                          windowStart,
+                          value.round(),
                         );
                         return SideTitleWidget(
                           key: ValueKey((day, labelSize)),
@@ -281,6 +290,40 @@ class WeightTrendChart extends StatelessWidget {
                   ),
                 ],
               ),
+            );
+            if (!separateDates) return chart;
+            return Column(
+              children: [
+                Expanded(child: chart),
+                const SizedBox(height: 12),
+                Row(
+                  textDirection: TextDirection.ltr,
+                  children: [
+                    for (final day in [0, windowDays - 1]) ...[
+                      if (day > 0) const SizedBox(width: 12),
+                      Expanded(
+                        child: Align(
+                          alignment: day == 0
+                              ? Alignment.centerLeft
+                              : Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              dateFormat.format(
+                                CalendarDayCalc.addDays(windowStart, day),
+                              ),
+                              key: ValueKey('weight-chart-date-$day'),
+                              style: theme.textTheme.labelSmall,
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
             );
           },
         ),

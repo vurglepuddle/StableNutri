@@ -16,6 +16,8 @@ class TrendsLoading extends TrendsState {
 }
 
 class TrendsLoaded extends TrendsState {
+  final DateTime logicalToday;
+  final bool usesImperialFoodUnits;
   final WeeklyNutrients? weeklyNutrients;
   final Map<String, bool> nutrientVisibility;
   final int rangeDays; // the selected range chip: 7, 30, 90, or 0 for "All"
@@ -28,11 +30,13 @@ class TrendsLoaded extends TrendsState {
   final bool usesImperialLengthUnits;
   final double weightCorridorLowerKg;
   final double weightCorridorUpperKg;
-  final Map<DateTime, int> waterByDay; // ml logged per calendar day
+  final Map<DateTime, int> waterByDay; // ml logged per diary day
   final int waterGoalMl;
   final bool showWaterTracking;
 
   const TrendsLoaded({
+    required this.logicalToday,
+    required this.usesImperialFoodUnits,
     this.weeklyNutrients,
     this.nutrientVisibility = const {},
     required this.rangeDays,
@@ -52,6 +56,8 @@ class TrendsLoaded extends TrendsState {
 
   @override
   List<Object?> get props => [
+    logicalToday,
+    usesImperialFoodUnits,
     rangeDays,
     windowDays,
     days,

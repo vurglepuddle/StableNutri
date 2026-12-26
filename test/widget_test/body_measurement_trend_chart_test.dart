@@ -21,12 +21,16 @@ void main() {
               final today = DateUtils.dateOnly(DateTime.now());
               final entries = [
                 BodyMeasurementLogEntity(
-                  date: today.subtract(Duration(days: window - 1)),
+                  date: DateTime(
+                    today.year,
+                    today.month,
+                    today.day - window + 1,
+                  ),
                   waistCm: 69,
                 ),
                 BodyMeasurementLogEntity(date: today, waistCm: 69 + spread),
                 BodyMeasurementLogEntity(
-                  date: today.add(const Duration(days: 1)),
+                  date: DateTime(today.year, today.month, today.day + 1),
                   waistCm: 99,
                 ),
               ];

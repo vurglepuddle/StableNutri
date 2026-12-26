@@ -40,7 +40,7 @@ class _FakeAddWeightLogUsecase extends Fake implements AddWeightLogUsecase {
 class _FakeDeleteWeightLogUsecase extends Fake
     implements DeleteWeightLogUsecase {
   @override
-  Future<void> deleteEntry(DateTime date) async {}
+  Future<void> deleteEntry(WeightLogEntity entry) async {}
 }
 
 class _FakeConfigRepository extends Fake implements ConfigRepository {

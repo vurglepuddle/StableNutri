@@ -59,7 +59,7 @@ class _DiaryDayBoundaryDialogState extends State<DiaryDayBoundaryDialog> {
     widget.homeBloc.add(const LoadItemsEvent());
     widget.calendarDayBloc.add(RefreshCalendarDayEvent());
     if (!mounted) return;
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(true);
   }
 
   @override

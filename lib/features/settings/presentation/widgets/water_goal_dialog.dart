@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// #32: focused entry for the daily water goal. Follows the same single-
@@ -79,9 +80,11 @@ class _WaterGoalDialogState extends State<WaterGoalDialog> {
   }
 
   Future<void> _save() async {
+    _applyTextInput();
     await widget.settingsBloc.setDailyWaterGoalMl(_goalMl);
     widget.homeBloc.add(const LoadItemsEvent());
     locator<ProfileBloc>().add(LoadProfileEvent());
+    locator<TrendsBloc>().refresh();
     if (!mounted) return;
     Navigator.of(context).pop();
   }
@@ -145,7 +148,6 @@ class _WaterGoalDialogState extends State<WaterGoalDialog> {
                       isDense: true,
                     ),
                     onSubmitted: (_) => _applyTextInput(),
-                    onEditingComplete: _applyTextInput,
                   ),
                 ),
                 Semantics(

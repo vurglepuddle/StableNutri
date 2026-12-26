@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -42,6 +43,10 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
   late TextEditingController _tagsController;
 
   bool _initialized = false;
+  RecipeEntity? _original;
+
+  String _weightText(double grams) =>
+      grams.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
   @override
   void initState() {
@@ -64,10 +69,11 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       _bloc.add(InitializeBuilderEvent(existing: args?.existing));
       if (args?.existing != null) {
         final r = args!.existing!;
+        if (r.id.isNotEmpty) _original = r;
         _nameController.text = r.name;
         _descriptionController.text = r.description ?? '';
         _servingsController.text = r.servingsCount?.toString() ?? '';
-        _totalWeightController.text = r.totalWeightG.toStringAsFixed(0);
+        _totalWeightController.text = _weightText(r.totalWeightG);
         _tagsController.text = r.tags.join(', ');
       }
     }
@@ -105,7 +111,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
         // Sync the auto-computed total weight into the controller so the
         // user sees the running sum until they manually override it.
         if (!state.totalWeightOverridden) {
-          final newText = state.totalWeightG.toStringAsFixed(0);
+          final newText = _weightText(state.totalWeightG);
           if (_totalWeightController.text != newText) {
             _totalWeightController.text = newText;
           }
@@ -198,7 +204,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                   decoration: InputDecoration(
                     labelText: S.of(context).recipeServingsCountLabel,
                     helperText: S.of(context).recipeServingsCountHelper,
-                    helperMaxLines: 2,
+                    helperMaxLines: 4,
                     border: fieldBorder,
                     enabledBorder: fieldBorder,
                   ),
@@ -213,7 +219,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                   decoration: InputDecoration(
                     labelText: S.of(context).recipeTagsLabel,
                     helperText: S.of(context).recipeTagsHelper,
-                    helperMaxLines: 2,
+                    helperMaxLines: 4,
                     border: fieldBorder,
                     enabledBorder: fieldBorder,
                   ),
@@ -286,7 +292,9 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                   ],
                   decoration: InputDecoration(
                     labelText: S.of(context).recipeTotalWeightLabel,
-                    helperText: S.of(context).recipeTotalWeightHelper,
+                    helperText: state.totalWeightOverridden
+                        ? S.of(context).recipeTotalWeightManualHelper
+                        : S.of(context).recipeTotalWeightCalculatedHelper,
                     helperMaxLines: 3,
                     border: fieldBorder,
                     enabledBorder: fieldBorder,
@@ -300,6 +308,23 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                   },
                 ),
                 const SizedBox(height: Dimens.spacing16),
+                if (state.totalWeightOverridden)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Semantics(
+                      identifier: 'recipe-builder-weight-reset',
+                      child: TextButton.icon(
+                        onPressed: () =>
+                            _bloc.add(const ResetTotalWeightEvent()),
+                        icon: const Icon(Icons.calculate_outlined),
+                        label: Text(
+                          S
+                              .of(context)
+                              .recipeTotalWeightUseIngredientTotalButton,
+                        ),
+                      ),
+                    ),
+                  ),
                 RecipeNutritionSummary(
                   nutrimentsPer100: state.aggregatedNutrimentsPer100,
                   totalWeightG: state.totalWeightG,
@@ -315,6 +340,17 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
 
   bool _hasUnsavedChanges(RecipeBuilderState state) {
     if (state.didSave || state.isSaving) return false;
+    final original = _original;
+    if (original != null && state.isExistingRecipe) {
+      return original.name.trim() != state.name.trim() ||
+          (original.description ?? '').trim() !=
+              (state.description ?? '').trim() ||
+          state.servingsCount != original.servingsCount ||
+          !listEquals(state.ingredients, original.ingredients) ||
+          state.totalWeightG != original.totalWeightG ||
+          !listEquals(state.tags, original.tags) ||
+          state.imagePath != original.imagePath;
+    }
     return state.name.trim().isNotEmpty ||
         (state.description?.trim().isNotEmpty ?? false) ||
         state.ingredients.isNotEmpty ||

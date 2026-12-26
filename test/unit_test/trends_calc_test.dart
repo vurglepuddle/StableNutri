@@ -45,6 +45,14 @@ void main() {
     });
   });
 
+  test('weight trend counts crossed midnights with unequal reading times', () {
+    final rate = weightTrendRate([
+      (date: DateTime(2026, 3, 28, 23, 30), kg: 70.0),
+      (date: DateTime(2026, 4, 4, 8), kg: 71.0),
+    ]);
+    expect(rate, closeTo(1, 0.0001));
+  });
+
   group('weightTrendRate', () {
     test('fewer than two points gives null', () {
       expect(weightTrendRate([(date: _d(2026, 5, 1), kg: 80)]), isNull);

@@ -41,6 +41,8 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   double _kcalAdjustment = 0;
   UserEntity? _user;
   bool _loaded = false;
+  bool _edited = false;
+  final _focus = FocusNode();
 
   late final TextEditingController _kcalController;
 
@@ -48,11 +50,15 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   void initState() {
     super.initState();
     _kcalController = TextEditingController(text: '0');
+    _focus.addListener(() {
+      if (mounted && !_focus.hasFocus) _applyKcalInput();
+    });
     _load();
   }
 
   @override
   void dispose() {
+    _focus.dispose();
     _kcalController.dispose();
     super.dispose();
   }
@@ -75,6 +81,8 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   }
 
   void _applyKcalInput() {
+    if (!_edited) return;
+    _edited = false;
     // The text field always reads in whichever unit the user is
     // seeing; convert back to kcal once for storage so the persisted
     // value stays consistent across unit toggles.
@@ -117,16 +125,16 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   }
 
   Future<void> _save() async {
+    _applyKcalInput();
     await widget.settingsBloc.setKcalAdjustment(
-      _kcalAdjustment.toInt().toDouble(),
+      _kcalAdjustment.roundToDouble(),
     );
+    final day = await widget.settingsBloc.getCurrentLogicalDay();
+    await widget.settingsBloc.updateTrackedDay(day);
     widget.settingsBloc.add(LoadSettingsEvent());
     widget.homeBloc.add(const LoadItemsEvent());
-    // Recompute today's stored kcal goal so the diary card reflects
-    // the new adjustment immediately instead of waiting for tomorrow.
-    await widget.settingsBloc.updateTrackedDay(DateTime.now());
     if (!mounted) return;
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(true);
   }
 
   @override
@@ -147,6 +155,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
           TextButton(
             onPressed: _loaded
                 ? () {
+                    _edited = false;
                     setState(() => _kcalAdjustment = 0);
                     _kcalController.text = '0';
                   }
@@ -247,6 +256,8 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                                   identifier: 'kcal-adjustment-input',
                                   child: TextField(
                                     controller: _kcalController,
+                                    focusNode: _focus,
+                                    onChanged: (_) => _edited = true,
                                     keyboardType:
                                         const TextInputType.numberWithOptions(
                                           signed: true,
@@ -268,7 +279,6 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                                           ),
                                     ),
                                     onSubmitted: (_) => _applyKcalInput(),
-                                    onEditingComplete: _applyKcalInput,
                                   ),
                                 ),
                               ),
@@ -286,6 +296,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                                 final asKcal = usesKj
                                     ? UnitCalc.kjToKcal(value)
                                     : value;
+                                _edited = false;
                                 setState(() => _kcalAdjustment = asKcal);
                                 _kcalController.text = value.round().toString();
                               },

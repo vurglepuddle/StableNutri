@@ -13,6 +13,8 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+
 part 'settings_event.dart';
 
 part 'settings_state.dart';
@@ -245,6 +247,13 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _addConfigUsecase.setConfigMealKcalSharesPct(shares);
   }
 
+  Future<DateTime> getCurrentLogicalDay() async {
+    final config = await _getConfigUsecase.getConfig();
+    return DayBoundaryCalc.currentLogicalDayMinutes(
+      config.dayStartOffsetTotalMinutes,
+    );
+  }
+
   /// #173: read today's per-nutrient goal overrides from the stored
   /// TrackedDayDBO row. The dialog uses these to pre-fill the sliders
   /// so users see their previously-saved targets rather than defaults.
@@ -283,11 +292,13 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       vitaminDGoal: vitaminDGoal,
       vitaminB12Goal: vitaminB12Goal,
       magnesiumGoal: magnesiumGoal,
+      // The screen owns the entire set. Reset writes nulls deliberately.
+      replaceAll: true,
     );
   }
 
   Future<void> updateTrackedDay(DateTime day) async {
-    final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal();
+    final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoalForEntry(day);
     final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
       totalKcalGoal,
     );
@@ -298,7 +309,15 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
     final hasTrackedDay = await _addTrackedDayUsecase.hasTrackedDay(day);
 
-    if (hasTrackedDay) {
+    if (!hasTrackedDay) {
+      await _addTrackedDayUsecase.addNewTrackedDay(
+        day,
+        totalKcalGoal,
+        totalCarbsGoal,
+        totalFatGoal,
+        totalProteinGoal,
+      );
+    } else {
       await _addTrackedDayUsecase.updateDayCalorieGoal(day, totalKcalGoal);
       await _addTrackedDayUsecase.updateDayMacroGoals(
         day,

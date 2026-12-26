@@ -14,10 +14,17 @@ class GetWaterIntakeUsecase {
     DateTime logicalDayStart, {
     required int dayStartOffsetTotalMinutes,
   }) async {
-    final from = logicalDayStart.add(
-      Duration(minutes: dayStartOffsetTotalMinutes),
+    // Use the configured local clock on both dates. A daylight-saving
+    // transition can make the interval shorter or longer than 24 hours.
+    DateTime boundary(int offset) => DateTime(
+      logicalDayStart.year,
+      logicalDayStart.month,
+      logicalDayStart.day + offset,
+      0,
+      dayStartOffsetTotalMinutes,
     );
-    final to = from.add(const Duration(days: 1));
+    final from = boundary(0);
+    final to = boundary(1);
     return _waterIntakeRepository.getEntriesInRange(from, to);
   }
 

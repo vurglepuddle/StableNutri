@@ -137,7 +137,7 @@ class CsvRecipeImporter {
         continue;
       }
       final amount = CsvRowParser.parseDoubleOrNull(row[_kIngredientAmount]);
-      if (amount == null || amount <= 0) {
+      if (amount == null || !amount.isFinite || amount <= 0) {
         errors.add('Row $rowNum: ingredient_amount is missing or not positive');
         continue;
       }
@@ -147,7 +147,7 @@ class CsvRecipeImporter {
         continue;
       }
       final kcal = CsvRowParser.parseDoubleOrNull(row[_kIngredientKcal]);
-      if (kcal == null) {
+      if (kcal == null || !kcal.isFinite) {
         errors.add('Row $rowNum: ingredient_kcal_100 is not a number');
         continue;
       }
@@ -162,9 +162,20 @@ class CsvRecipeImporter {
           ? row[_kRecipeDescription]
           : null;
       group.servingsCount ??= _parseIntOrNull(row[_kRecipeServings]);
-      group.totalWeightOverride ??= CsvRowParser.parseDoubleOrNull(
-        row[_kRecipeTotalWeightG],
-      );
+      final rawWeight = row[_kRecipeTotalWeightG] ?? '';
+      if (group.totalWeightOverride == null &&
+          !group.invalidWeight &&
+          rawWeight.isNotEmpty) {
+        final weight = CsvRowParser.parseDoubleOrNull(rawWeight);
+        if (weight == null || !weight.isFinite || weight <= 0) {
+          errors.add(
+            'Row $rowNum: recipe_total_weight_g must be a positive finite number',
+          );
+          group.invalidWeight = true;
+        } else {
+          group.totalWeightOverride = weight;
+        }
+      }
       if (group.tags.isEmpty) {
         final tagsRaw = row[_kRecipeTags] ?? '';
         if (tagsRaw.isNotEmpty) {
@@ -214,7 +225,7 @@ class CsvRecipeImporter {
     final compute = ComputeRecipeNutritionUseCase();
     final recipes = <RecipeEntity>[];
     for (final group in groups.values) {
-      if (group.ingredients.isEmpty) continue;
+      if (group.invalidWeight || group.ingredients.isEmpty) continue;
       final ingredients = group.ingredients.map((p) {
         final convertedG =
             compute.convertAmountToGrams(
@@ -285,6 +296,7 @@ class _RecipeGroup {
   String? description;
   int? servingsCount;
   double? totalWeightOverride;
+  bool invalidWeight = false;
   final Set<String> tags = <String>{};
   final List<_PendingIngredient> ingredients = [];
 }

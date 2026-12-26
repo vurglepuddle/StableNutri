@@ -16,6 +16,8 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
 /// Records the (start, end) ranges it is asked for so the bloc's date-window
@@ -100,6 +102,7 @@ class _FakeGetUserUsecase implements GetUserUsecase {
 
 class _FakeGetConfigUsecase implements GetConfigUsecase {
   bool usesImperialUnits = false;
+  int offsetMinutes = 0;
   double? weightCorridorLowerKg;
   double? weightCorridorUpperKg;
 
@@ -110,6 +113,9 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
     false,
     AppThemeEntity.system,
     usesImperialUnits: usesImperialUnits,
+    usesImperialFoodUnits: usesImperialUnits,
+    dayStartOffsetHours: offsetMinutes ~/ 60,
+    dayStartOffsetMinutes: offsetMinutes % 60,
     bodyWeightUnit: usesImperialUnits ? BodyWeightUnit.lb : BodyWeightUnit.kg,
     usesImperialHeightUnits: usesImperialUnits,
     weightCorridorLowerKg: weightCorridorLowerKg,
@@ -140,8 +146,26 @@ void main() {
   final today = DateTime(now.year, now.month, now.day);
   // The bloc ends ranges at the close of the day so a time-stamped tracked
   // day (today's) isn't excluded.
-  final endOfToday = DateTime(now.year, now.month, now.day, 23, 59, 59);
-  final endOfPriorWeek = DateTime(now.year, now.month, now.day - 7, 23, 59, 59);
+  final endOfToday = DateTime(
+    now.year,
+    now.month,
+    now.day,
+    23,
+    59,
+    59,
+    999,
+    999,
+  );
+  final endOfPriorWeek = DateTime(
+    now.year,
+    now.month,
+    now.day - 7,
+    23,
+    59,
+    59,
+    999,
+    999,
+  );
 
   group('TrendsBloc', () {
     late _FakeGetTrackedDayUsecase trackedDay;
@@ -199,12 +223,12 @@ void main() {
         // First call is the selected window, second is the prior week.
         expect(
           trackedDay.rangeCalls.first.start,
-          today.subtract(const Duration(days: 6)),
+          CalendarDayCalc.addDays(today, -6),
         );
         expect(trackedDay.rangeCalls.first.end, endOfToday);
         expect(
           trackedDay.rangeCalls[1].start,
-          today.subtract(const Duration(days: 13)),
+          CalendarDayCalc.addDays(today, -13),
         );
         expect(trackedDay.rangeCalls[1].end, endOfPriorWeek);
       },
@@ -215,7 +239,7 @@ void main() {
       expect((emitted.last as TrendsLoaded).rangeDays, 90);
       expect(
         trackedDay.rangeCalls.first.start,
-        today.subtract(const Duration(days: 89)),
+        CalendarDayCalc.addDays(today, -89),
       );
     });
 
@@ -226,16 +250,16 @@ void main() {
 
     test('weight entries are sorted ascending by date', () async {
       weightLog.result = [
-        _wl(today.subtract(const Duration(days: 1)), 70),
-        _wl(today.subtract(const Duration(days: 3)), 72),
-        _wl(today.subtract(const Duration(days: 2)), 71),
+        _wl(CalendarDayCalc.addDays(today, -1), 70),
+        _wl(CalendarDayCalc.addDays(today, -3), 72),
+        _wl(CalendarDayCalc.addDays(today, -2), 71),
       ];
       final emitted = await load(const LoadTrendsEvent());
       final dates = (emitted.last as TrendsLoaded).weight.map((e) => e.date);
       expect(dates.toList(), [
-        today.subtract(const Duration(days: 3)),
-        today.subtract(const Duration(days: 2)),
-        today.subtract(const Duration(days: 1)),
+        CalendarDayCalc.addDays(today, -3),
+        CalendarDayCalc.addDays(today, -2),
+        CalendarDayCalc.addDays(today, -1),
       ]);
     });
 
@@ -271,7 +295,7 @@ void main() {
 
     test('the "All" range (0) spans back to the earliest data', () async {
       // Earliest signal is a weight reading 50 days ago.
-      weightLog.result = [_wl(today.subtract(const Duration(days: 50)), 80)];
+      weightLog.result = [_wl(CalendarDayCalc.addDays(today, -50), 80)];
       final emitted = await load(const LoadTrendsEvent(rangeDays: 0));
       final loaded = emitted.last as TrendsLoaded;
       expect(loaded.rangeDays, 0); // the selector still shows "All"
@@ -281,7 +305,7 @@ void main() {
     test('"All" starts at the first entry, not a padded floor', () async {
       // Only a few days of history: the window is the exact span, so the
       // charts begin at the first entry instead of showing blank days before.
-      weightLog.result = [_wl(today.subtract(const Duration(days: 5)), 80)];
+      weightLog.result = [_wl(CalendarDayCalc.addDays(today, -5), 80)];
       final emitted = await load(const LoadTrendsEvent(rangeDays: 0));
       expect((emitted.last as TrendsLoaded).windowDays, 6); // not floored to 30
     });
@@ -294,11 +318,11 @@ void main() {
     test('measurement entries are sorted and extend the All window', () async {
       measurements.result = [
         BodyMeasurementLogEntity(
-          date: today.subtract(const Duration(days: 2)),
+          date: CalendarDayCalc.addDays(today, -2),
           waistCm: 80,
         ),
         BodyMeasurementLogEntity(
-          date: today.subtract(const Duration(days: 40)),
+          date: CalendarDayCalc.addDays(today, -40),
           waistCm: 82,
         ),
       ];
@@ -307,6 +331,52 @@ void main() {
       final loaded = emitted.last as TrendsLoaded;
       expect(loaded.windowDays, 41);
       expect(loaded.measurements.map((entry) => entry.waistCm), [82, 80]);
+    });
+
+    test('early drinks and energy use the same logical day as Diary', () async {
+      final clock = DayBoundaryCalc.clock;
+      addTearDown(() => DayBoundaryCalc.clock = clock);
+      DayBoundaryCalc.clock = () => DateTime(2026, 3, 31, 4, 20);
+      config.offsetMinutes = 270;
+      config.usesImperialUnits = true;
+      water.result = [
+        WaterIntakeEntity(
+          id: 'eve',
+          dateTime: DateTime(2026, 3, 30, 23),
+          amountMl: 200,
+        ),
+        WaterIntakeEntity(
+          id: 'night',
+          dateTime: DateTime(2026, 3, 31, 4, 19),
+          amountMl: 250,
+        ),
+        WaterIntakeEntity(
+          id: 'morning',
+          dateTime: DateTime(2026, 3, 31, 4, 30),
+          amountMl: 300,
+        ),
+      ];
+      final emitted = await load(const LoadTrendsEvent());
+      final loaded = emitted.last as TrendsLoaded;
+      expect(loaded.logicalToday, DateTime(2026, 3, 30));
+      expect(trackedDay.rangeCalls.first.start, DateTime(2026, 3, 24));
+      expect(
+        trackedDay.rangeCalls.first.end,
+        DateTime(2026, 3, 30, 23, 59, 59, 999, 999),
+      );
+      expect(loaded.waterByDay[DateTime(2026, 3, 30)], 450);
+      expect(loaded.waterByDay[DateTime(2026, 3, 31)], 300);
+      expect(loaded.usesImperialFoodUnits, isTrue);
+    });
+
+    test('All keeps the first weight before the diary rolls over', () async {
+      final clock = DayBoundaryCalc.clock;
+      addTearDown(() => DayBoundaryCalc.clock = clock);
+      DayBoundaryCalc.clock = () => DateTime(2026, 3, 31, 2);
+      config.offsetMinutes = 180;
+      weightLog.result = [_wl(DateTime(2026, 2, 28), 70)];
+      final states = await load(const LoadTrendsEvent(rangeDays: 0));
+      expect((states.last as TrendsLoaded).windowDays, 32);
     });
 
     test('a failing data source surfaces TrendsFailed', () async {

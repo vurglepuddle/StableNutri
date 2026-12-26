@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/presentation/widgets/chart_value_axis.dart';
 import 'package:opennutritracker/core/domain/entity/body_measurement_log_entity.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -30,13 +32,13 @@ class BodyMeasurementTrendChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = DayBoundaryCalc.clock();
     final today = DateTime(now.year, now.month, now.day);
-    final start = today.subtract(Duration(days: windowDays - 1));
+    final start = CalendarDayCalc.addDays(today, 1 - windowDays);
     final points = [
       for (final entry in entries)
         if (!entry.date.isBefore(start) &&
-            !entry.date.isAfter(today) &&
+            CalendarDayCalc.daysBetween(entry.date, today) >= 0 &&
             entry.valueFor(type) != null)
           (
             date: DateTime(entry.date.year, entry.date.month, entry.date.day),
@@ -169,7 +171,10 @@ class BodyMeasurementTrendChart extends StatelessWidget {
                           spots: [
                             for (final point in points)
                               FlSpot(
-                                point.date.difference(start).inDays.toDouble(),
+                                CalendarDayCalc.daysBetween(
+                                  start,
+                                  point.date,
+                                ).toDouble(),
                                 point.value,
                               ),
                           ],
@@ -193,7 +198,7 @@ class BodyMeasurementTrendChart extends StatelessWidget {
                   children: [
                     for (final day in [0, windowDays - 1])
                       Text(
-                        dateFormat.format(start.add(Duration(days: day))),
+                        dateFormat.format(CalendarDayCalc.addDays(start, day)),
                         key: ValueKey('measurement-chart-date-$day'),
                         maxLines: 1,
                         softWrap: false,

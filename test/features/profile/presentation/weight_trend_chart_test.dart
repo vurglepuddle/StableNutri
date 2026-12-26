@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -17,12 +18,16 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.resetPhysicalSize);
           addTearDown(tester.view.resetDevicePixelRatio);
-          final now = DateTime.now();
+          // Cover two-digit month/day endpoints on every CI date.
+          final now = textScale > 1 ? DateTime(2026, 12, 26) : DateTime.now();
+          final clock = DayBoundaryCalc.clock;
+          DayBoundaryCalc.clock = () => now;
+          addTearDown(() => DayBoundaryCalc.clock = clock);
           final today = DateTime(now.year, now.month, now.day);
           final entries = [
             for (var day = 0; day < window; day++)
               WeightLogEntity(
-                date: today.subtract(Duration(days: day)),
+                date: DateTime(today.year, today.month, today.day - day, 12),
                 weightKg: 72 + day % 3 * 0.2,
               ),
           ];

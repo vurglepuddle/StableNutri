@@ -2,7 +2,8 @@ name: Stable checks
 
 on:
   push:
-    branches: [stable]
+    # main and develop still use the original project's workflow.
+    branches-ignore: [main, develop]
   pull_request:
     branches: [stable]
   workflow_dispatch:
@@ -16,22 +17,55 @@ concurrency:
 
 jobs:
   check:
+    name: Format, analyze and test
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-flutter-cache
       - name: Configure placeholders
         run: cp .env.example .env
       - name: Install packages
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Generate localizations
         run: flutter gen-l10n
       - name: Generate models
+        id: generate
         run: dart run build_runner build
+      - name: Check tracked generated code
+        run: git diff --exit-code -- lib test pubspec.lock
       - name: Check formatting
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
         run: dart format --output=none --set-exit-if-changed lib/core lib/features lib/l10n test
       - name: Analyze
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
         run: flutter analyze --no-pub
-      - name: Test
-        run: flutter test --no-pub
+      - name: Unit and widget tests
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        run: flutter test --no-pub --reporter expanded
+
+  android:
+    name: Build Android (develop)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: ./.github/actions/setup-flutter-cache
+      - name: Prepare app with placeholder credentials
+        run: |
+          cp .env.example .env
+          flutter pub get --enforce-lockfile
+          flutter gen-l10n
+          dart run build_runner build
+      # A runner's signing key cannot update an existing sideloaded install.
+      - name: Compile without releasing
+        run: flutter build apk --no-pub --debug --flavor develop

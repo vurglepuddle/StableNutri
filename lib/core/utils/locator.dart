@@ -56,6 +56,7 @@ import 'package:opennutritracker/core/domain/usecase/get_body_measurement_log_us
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
@@ -113,6 +114,7 @@ import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_builder_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_detail_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_ingredient_recent_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/scanner/data/barcode_list_data_source.dart';
 import 'package:opennutritracker/features/scanner/data/metro_data_source.dart';
@@ -336,6 +338,12 @@ Future<void> initLocator() async {
     () => ProductsBloc(locator(), locator()),
   );
   locator.registerFactory<FoodBloc>(() => FoodBloc(locator(), locator()));
+  locator.registerLazySingleton(
+    () => GetRecentIngredientsUsecase(locator(), locator()),
+  );
+  locator.registerFactory(
+    () => RecipeIngredientRecentBloc(locator(), locator()),
+  );
   locator.registerFactory(() => RecentMealBloc(locator(), locator()));
   // #84: fasting timer. Factory so the screen-scoped timer and dialog
   // state reset cleanly each time the user opens the screen.

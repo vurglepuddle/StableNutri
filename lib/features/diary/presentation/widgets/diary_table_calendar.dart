@@ -89,6 +89,7 @@ class _DiaryTableCalendarState extends State<DiaryTableCalendar> {
                 const TextStyle(),
           ),
           focusedDay: widget.focusedDate,
+          currentDay: widget.currentDate,
           firstDay: widget.currentDate.subtract(widget.calendarDurationDays),
           lastDay: widget.currentDate.add(widget.calendarDurationDays),
           startingDayOfWeek: appCalendarWeekStart,
@@ -96,7 +97,7 @@ class _DiaryTableCalendarState extends State<DiaryTableCalendar> {
           onDaySelected: (selectedDay, focusedDay) {
             if (cycle.enabled &&
                 (cycle.recordedOn(selectedDay, DateTime.now()) ||
-                    cycle.predictedOn(selectedDay))) {
+                    cycle.estimatedOn(selectedDay, DateTime.now()))) {
               showModalBottomSheet<void>(
                 context: context,
                 useSafeArea: true,
@@ -185,8 +186,7 @@ class _DiaryTableCalendarState extends State<DiaryTableCalendar> {
               final predicted =
                   cycle.enabled &&
                   !recorded &&
-                  cycle.predictedOn(date) &&
-                  !cycleDate(date).isBefore(cycleDate(DateTime.now()));
+                  cycle.estimatedOn(date, DateTime.now());
               return Positioned.fill(
                 child: Stack(
                   children: [

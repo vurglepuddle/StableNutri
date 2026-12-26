@@ -18,9 +18,14 @@ Future<void> _save(
   BuildContext context,
   CycleRepository repo,
   CycleData data,
-  int generation,
-) async {
+  int generation, {
+  CycleData? original,
+}) async {
   try {
+    // A foreground notification can be answered while an editor is open.
+    if (original != null && original.encode() != repo.data.encode()) {
+      throw StateError('Cycle dates changed');
+    }
     await repo.save(data, generation: generation);
   } catch (_) {
     if (context.mounted) {
@@ -47,12 +52,45 @@ class CyclePage extends StatelessWidget {
         final generation = repo.db.activeProfileGeneration;
         final today = cycleDate(DateTime.now());
         final text = Theme.of(context).textTheme;
-        final ongoing = data.records
-            .where((record) => record.end == null)
-            .firstOrNull;
+        final pending = data.pending;
+        final latest = data.sorted.lastOrNull;
+        final canStart = pending == null || data.expiredOn(today);
+        Future<void> setReminders(bool enabled) async {
+          try {
+            if (enabled) {
+              await repo.notifications.initialize();
+              if (!await repo.notifications.requestPermission()) {
+                throw StateError('Permission denied');
+              }
+            }
+            if (!context.mounted) return;
+            await _save(
+              context,
+              repo,
+              repo.data.copyWith(reminderEnabled: enabled),
+              generation,
+            );
+          } catch (_) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(s.cycleReminderFailed)));
+            }
+          }
+        }
+
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (pending != null) ...[
+              _CurrentCycle(
+                data: data,
+                repo: repo,
+                today: today,
+                enableReminders: () => setReminders(true),
+              ),
+              const SizedBox(height: 16),
+            ],
             CycleCard(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -72,40 +110,40 @@ class CyclePage extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(s.cycleUnconfirmed, style: text.bodySmall),
                   ],
-                  const SizedBox(height: 20),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      Semantics(
-                        identifier: ongoing == null
-                            ? 'cycle-started'
-                            : 'cycle-edit-current',
-                        child: FilledButton.icon(
-                          icon: Icon(
-                            ongoing == null
-                                ? Icons.add_rounded
-                                : Icons.edit_outlined,
-                            size: 20,
+                  if (canStart) ...[
+                    const SizedBox(height: 20),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (latest?.end == today)
+                          _CycleDialogButton(
+                            identifier: 'cycle-correct-end',
+                            onPressed: () =>
+                                editPeriod(context, repo, record: latest),
+                            child: Text(s.cycleEndedToday),
+                          )
+                        else
+                          Semantics(
+                            identifier: 'cycle-started',
+                            child: FilledButton.icon(
+                              icon: const Icon(Icons.add_rounded, size: 20),
+                              label: Text(s.cycleStarted),
+                              onPressed: () => editPeriod(context, repo),
+                            ),
                           ),
-                          label: Text(
-                            ongoing == null ? s.cycleStarted : s.cycleEdit,
+                        if (expected != null && latest?.end != today)
+                          _CycleDialogButton(
+                            identifier: 'cycle-not-yet',
+                            onPressed: () =>
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(s.cycleNotYetHint)),
+                                ),
+                            child: Text(s.cycleNotYet),
                           ),
-                          onPressed: () =>
-                              editPeriod(context, repo, record: ongoing),
-                        ),
-                      ),
-                      if (expected != null && ongoing == null)
-                        _CycleDialogButton(
-                          identifier: 'cycle-not-yet',
-                          onPressed: () =>
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(s.cycleNotYetHint)),
-                              ),
-                          child: Text(s.cycleNotYet),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                   if (expected != null)
                     _CycleDialogButton(
                       identifier: 'cycle-change-expected',
@@ -125,7 +163,7 @@ class CyclePage extends StatelessWidget {
                           await _save(
                             context,
                             repo,
-                            data.copyWith(expectedOverride: selected),
+                            repo.data.copyWith(expectedOverride: selected),
                             generation,
                           );
                         }
@@ -178,7 +216,13 @@ class CyclePage extends StatelessWidget {
                             ),
                           );
                       if (result != null && context.mounted) {
-                        await _save(context, repo, result, generation);
+                        await _save(
+                          context,
+                          repo,
+                          result,
+                          generation,
+                          original: data,
+                        );
                       }
                     },
                   ),
@@ -202,31 +246,9 @@ class CyclePage extends StatelessWidget {
                     identifier: 'cycle-reminder-toggle',
                     child: SwitchListTile.adaptive(
                       title: Text(s.cycleReminder),
+                      subtitle: Text(s.cycleReminderHint),
                       value: data.reminderEnabled,
-                      onChanged: (enabled) async {
-                        try {
-                          if (enabled) {
-                            await repo.notifications.initialize();
-                            if (!await repo.notifications.requestPermission()) {
-                              return;
-                            }
-                          }
-                          if (context.mounted) {
-                            await _save(
-                              context,
-                              repo,
-                              data.copyWith(reminderEnabled: enabled),
-                              generation,
-                            );
-                          }
-                        } catch (_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(s.cycleReminderFailed)),
-                            );
-                          }
-                        }
-                      },
+                      onChanged: setReminders,
                     ),
                   ),
                   if (data.reminderEnabled) ...[
@@ -253,7 +275,7 @@ class CyclePage extends StatelessWidget {
                           await _save(
                             context,
                             repo,
-                            data.copyWith(
+                            repo.data.copyWith(
                               reminderHour: time.hour,
                               reminderMinute: time.minute,
                             ),
@@ -281,6 +303,117 @@ class CyclePage extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _CurrentCycle extends StatelessWidget {
+  final CycleData data;
+  final CycleRepository repo;
+  final DateTime today;
+  final VoidCallback enableReminders;
+  const _CurrentCycle({
+    required this.data,
+    required this.repo,
+    required this.today,
+    required this.enableReminders,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final text = Theme.of(context).textTheme;
+    final record = data.pending!;
+    final due = data.checkInDay!;
+    final expired = due.isBefore(today);
+    final generation = repo.db.activeProfileGeneration;
+
+    Future<void> answer(DateTime day, {bool ended = true}) => _save(
+      context,
+      repo,
+      data.answerCheckIn(ended: ended, day: day),
+      generation,
+      original: data,
+    );
+
+    return CycleCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            due == today
+                ? s.cycleCheckIn
+                : expired
+                ? s.cycleEndUnconfirmed
+                : s.cycleOngoing,
+            style: text.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          Text('${s.cycleStart} · ${_date(context, record.start)}'),
+          if (due != today)
+            Text('${s.cycleEndEstimate} · ${_date(context, due)}'),
+          if (record.continuedThrough == today)
+            Text(s.cycleCheckInTomorrow, style: text.bodySmall),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Semantics(
+                identifier: 'cycle-stop',
+                child: FilledButton(
+                  onPressed: () => answer(expired ? due : today),
+                  child: Text(
+                    expired
+                        ? s.cycleEndConfirm(_date(context, due))
+                        : due == today
+                        ? s.cycleCheckInYes
+                        : s.cycleStopToday,
+                  ),
+                ),
+              ),
+              if (due == today)
+                Semantics(
+                  identifier: 'cycle-continue',
+                  child: OutlinedButton(
+                    onPressed: () => answer(today, ended: false),
+                    child: Text(s.cycleCheckInNo),
+                  ),
+                ),
+              _CycleDialogButton(
+                identifier: 'cycle-pick-end',
+                child: Text(s.cyclePickEnd),
+                onPressed: () async {
+                  final last = await pickCycleDate(
+                    context,
+                    title: s.cyclePickEnd,
+                    data: data,
+                    initialDate: expired ? due : today,
+                    firstDate: record.start,
+                    lastDate: today,
+                  );
+                  if (last != null && context.mounted) await answer(last);
+                },
+              ),
+              _CycleDialogButton(
+                identifier: 'cycle-edit-current',
+                onPressed: () => editPeriod(context, repo, record: record),
+                child: Text(s.cycleEdit),
+              ),
+            ],
+          ),
+          if (!expired && !data.reminderEnabled) ...[
+            const Divider(height: 24),
+            Text(s.cycleReminderHint, style: text.bodySmall),
+            _CycleDialogButton(
+              identifier: 'cycle-enable-reminders',
+              onPressed: enableReminders,
+              child: Text(s.cycleEnableReminders),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -323,14 +456,15 @@ Future<void> editPeriod(
   bool past = false,
 }) async {
   final generation = repo.db.activeProfileGeneration;
+  final original = repo.data;
   final result = await Navigator.of(context).push<CycleData>(
     MaterialPageRoute(
       builder: (_) =>
-          PeriodEditorPage(data: repo.data, record: record, past: past),
+          PeriodEditorPage(data: original, record: record, past: past),
     ),
   );
   if (result != null && context.mounted) {
-    await _save(context, repo, result, generation);
+    await _save(context, repo, result, generation, original: original);
   }
 }
 
@@ -568,7 +702,7 @@ class _CycleHistoryState extends State<_CycleHistory>
                           title: Text(
                             row.end == null
                                 ? '${_date(context, row.start)} · '
-                                      '${s.cycleOngoing}'
+                                      '${!row.pending || data.expiredOn(DateTime.now()) ? s.cycleEndUnconfirmed : s.cycleOngoing}'
                                 : '${_date(context, row.start)} – '
                                       '${_date(context, row.end!)}',
                           ),

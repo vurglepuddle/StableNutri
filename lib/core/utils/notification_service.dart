@@ -1,13 +1,24 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:logging/logging.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
-/// #312: Service for scheduling daily meal reminder notifications.
+/// A tap on the body has no answer and opens the in-app question.
+typedef CycleCheckIn = ({String token, bool? ended});
+
 class NotificationService {
   static const int _dailyReminderId = 0;
   static const int _fastingCompleteId = 1;
+  static const int _cycleStartId = 2;
+  static const int _cycleEndId = 3;
+  static const _cycleCategory = 'cycle_check_in';
+  static const _yes = 'cycle_ended';
+  static const _no = 'cycle_continues';
+  static const _cycleChannelId = 'cycle_reminder';
   // Channel IDs are stable, locale-independent handles the OS keys each
   // channel by — they must never be translated. The user-facing channel
   // name and description are passed in localized by the caller (see
@@ -20,33 +31,89 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
-  bool _initialized = false;
+  Future<void>? _initializing;
+  final _checkIns = StreamController<CycleCheckIn>.broadcast();
+  Stream<CycleCheckIn> get cycleCheckIns => _checkIns.stream;
+  bool _launchChecked = false;
+  (String, String)? _categoryLabels;
 
   /// Initializes the plugin. Must be called before any other method.
-  Future<void> initialize() async {
-    if (_initialized) return;
+  Future<void> initialize() =>
+      _initializing ??= _initialize().catchError((Object error) {
+        _initializing = null;
+        throw error;
+      });
+
+  Future<void> _initialize() async {
     tz.initializeTimeZones();
     final timeZone = await FlutterTimezone.getLocalTimezone();
     tz.setLocalLocation(tz.getLocation(timeZone.identifier));
+    await _registerActions();
+    _log.fine('NotificationService initialized');
+  }
 
+  Future<void> _registerActions({(String, String)? labels}) async {
     // The status bar shows only a white silhouette, so reminders use the
     // stones on their own rather than the full launcher icon.
     const androidSettings = AndroidInitializationSettings(
       '@drawable/ic_stat_stable',
     );
-    const iosSettings = DarwinInitializationSettings(
+    final iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
       requestSoundPermission: false,
+      notificationCategories: [
+        if (labels != null)
+          DarwinNotificationCategory(
+            _cycleCategory,
+            actions: [
+              for (final (id, label) in [(_yes, labels.$1), (_no, labels.$2)])
+                DarwinNotificationAction.plain(
+                  id,
+                  label,
+                  options: const {
+                    DarwinNotificationActionOption.foreground,
+                    DarwinNotificationActionOption.authenticationRequired,
+                  },
+                ),
+            ],
+          ),
+      ],
     );
-    const initSettings = InitializationSettings(
+    final initSettings = InitializationSettings(
       android: androidSettings,
       iOS: iosSettings,
     );
 
-    await _plugin.initialize(settings: initSettings);
-    _initialized = true;
-    _log.fine('NotificationService initialized');
+    await _plugin.initialize(
+      settings: initSettings,
+      onDidReceiveNotificationResponse: _onResponse,
+    );
+    _categoryLabels = labels;
+  }
+
+  void _onResponse(NotificationResponse response) {
+    final token = response.payload;
+    if (response.id != _cycleEndId || token == null || token.isEmpty) return;
+    final answer = switch (response.actionId) {
+      _yes => true,
+      _no => false,
+      _ => null,
+    };
+    _checkIns.add((token: token, ended: answer));
+  }
+
+  /// Foreground actions run on the same isolate as the active encrypted
+  /// profile. A cold launch uses a separate plugin entry point exactly once.
+  Future<void> deliverLaunchCheckIn() async {
+    if (_launchChecked) return;
+    _launchChecked = true;
+    await initialize();
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    if (launch != null && launch.didNotificationLaunchApp) {
+      final response = launch.notificationResponse;
+      if (response != null) _onResponse(response);
+    }
   }
 
   /// Requests the OS notification permission (Android 13+ / iOS).
@@ -176,22 +243,87 @@ class NotificationService {
     required String body,
   }) async {
     await _ensureInitialized();
-    await _plugin.cancel(id: 2);
+    await _plugin.cancel(id: _cycleStartId);
     if (when == null || !when.isAfter(DateTime.now())) return;
     await _plugin.zonedSchedule(
-      id: 2,
+      id: _cycleStartId,
       title: title,
       body: body,
       scheduledDate: tz.TZDateTime.from(when, tz.local),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'cycle_reminder',
+          _cycleChannelId,
           title,
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
         ),
         iOS: const DarwinNotificationDetails(),
       ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
+
+  /// The two cycle reminders are independent one-shots. Keep an already
+  /// delivered question available when the app resumes later the same day.
+  Future<void> scheduleCycleCheckIn({
+    required DateTime? when,
+    required String? token,
+    required String title,
+    required String body,
+    required String yes,
+    required String no,
+    required bool newlyDue,
+  }) async {
+    await initialize();
+    if (when == null || token == null) {
+      await _plugin.cancel(id: _cycleEndId);
+      return;
+    }
+    final labels = (yes, no);
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        _categoryLabels != labels) {
+      await _registerActions(labels: labels);
+    }
+    final now = DateTime.now();
+    final lateToday =
+        !when.isAfter(now) &&
+        when.year == now.year &&
+        when.month == now.month &&
+        when.day == now.day;
+    if (lateToday && !newlyDue) return;
+    await _plugin.cancel(id: _cycleEndId);
+    if (!lateToday && !when.isAfter(now)) return;
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _cycleChannelId,
+        title,
+        visibility: NotificationVisibility.secret,
+        actions: [
+          AndroidNotificationAction(_yes, yes, showsUserInterface: true),
+          AndroidNotificationAction(_no, no, showsUserInterface: true),
+        ],
+      ),
+      iOS: const DarwinNotificationDetails(categoryIdentifier: _cycleCategory),
+    );
+    if (lateToday) {
+      // A one-day duration or backdated start can make the question due
+      // immediately, after the chosen reminder time has passed.
+      await _plugin.show(
+        id: _cycleEndId,
+        title: title,
+        body: body,
+        payload: token,
+        notificationDetails: details,
+      );
+      return;
+    }
+    await _plugin.zonedSchedule(
+      id: _cycleEndId,
+      title: title,
+      body: body,
+      payload: token,
+      scheduledDate: tz.TZDateTime.from(when, tz.local),
+      notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
   }
@@ -210,9 +342,7 @@ class NotificationService {
     _log.fine('All scheduled notifications cancelled');
   }
 
-  Future<void> _ensureInitialized() async {
-    if (!_initialized) await initialize();
-  }
+  Future<void> _ensureInitialized() => initialize();
 
   /// Returns the next [tz.TZDateTime] at [hour]:[minute] in the same location
   /// as [now]. If today's slot has already passed (or matches `now` exactly),

@@ -72,6 +72,82 @@ void main() {
   );
 
   test(
+    'cycle check-in uses foreground actions and leaves the start alarm alone',
+    () async {
+      final service = NotificationService();
+      Future<void> schedule(DateTime? date, {bool newlyDue = false}) =>
+          service.scheduleCycleCheckIn(
+            when: date,
+            token: date == null ? null : 'opaque',
+            title: 'Cycle',
+            body: 'Has your cycle ended?',
+            yes: 'Yes, ended today',
+            no: 'No, still going',
+            newlyDue: newlyDue,
+          );
+      final future = DateTime.now().add(const Duration(days: 3));
+      await service.scheduleCycleReminder(
+        when: future,
+        title: 'Cycle',
+        body: 'Start soon',
+      );
+      expect(calls.last.arguments['id'], 2);
+      calls.clear();
+      await schedule(future);
+      expect(calls.map((c) => c.method), ['cancel', 'zonedSchedule']);
+      expect(calls.first.arguments['id'], 3);
+      final args = calls.last.arguments as Map;
+      expect(args['id'], 3);
+      expect(args['payload'], 'opaque');
+      expect(args['matchDateTimeComponents'], isNull);
+      expect(args['platformSpecifics']['channelId'], 'cycle_reminder');
+      final actions = args['platformSpecifics']['actions'] as List;
+      expect(actions.map((a) => a['title']), [
+        'Yes, ended today',
+        'No, still going',
+      ]);
+      expect(actions.every((a) => a['showsUserInterface'] == true), isTrue);
+      calls.clear();
+      final now = DateTime.now();
+      await schedule(now, newlyDue: true);
+      expect(calls.map((c) => c.method), ['cancel', 'show']);
+      calls.clear();
+      await schedule(now);
+      expect(calls, isEmpty, reason: 'resume keeps a delivered question');
+      await schedule(null);
+      expect(calls.single.method, 'cancel');
+      expect(calls.single.arguments['id'], 3);
+    },
+  );
+  test('cold launch delivers the selected cycle action only once', () async {
+    messenger.setMockMethodCallHandler(notifications, (call) async {
+      calls.add(call);
+      if (call.method == 'initialize') return true;
+      return {
+        'notificationLaunchedApp': true,
+        'notificationResponse': {
+          'notificationId': 3,
+          'notificationResponseType': 1,
+          'actionId': 'cycle_ended',
+          'payload': 'opaque',
+        },
+      };
+    });
+    final service = NotificationService();
+    final responses = <CycleCheckIn>[];
+    final sub = service.cycleCheckIns.listen(responses.add);
+    await service.deliverLaunchCheckIn();
+    await service.deliverLaunchCheckIn();
+    await Future<void>.delayed(Duration.zero);
+    await sub.cancel();
+    expect(responses, [(token: 'opaque', ended: true)]);
+    expect(calls.map((c) => c.method), [
+      'initialize',
+      'getNotificationAppLaunchDetails',
+    ]);
+  });
+
+  test(
     'fasting keeps its instant and cancellation ids remain distinct',
     () async {
       final service = NotificationService();

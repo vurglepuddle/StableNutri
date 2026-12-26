@@ -25,6 +25,8 @@ class _DB extends HiveDBProvider {
   Box<String> get cycleBox => current;
   @override
   int get activeProfileGeneration => generation;
+  @override
+  String get activeProfileId => current.name;
   void switchTo(Box<String> box) {
     current = box;
     generation++;
@@ -34,6 +36,25 @@ class _DB extends HiveDBProvider {
 
 class _Notifications extends NotificationService {
   DateTime? scheduled;
+  DateTime? checkIn;
+  String? question;
+  String? token;
+
+  @override
+  Future<void> scheduleCycleCheckIn({
+    required DateTime? when,
+    required String? token,
+    required String title,
+    required String body,
+    required String yes,
+    required String no,
+    required bool newlyDue,
+  }) async {
+    checkIn = when;
+    question = body;
+    this.token = token;
+  }
+
   @override
   Future<void> scheduleCycleReminder({
     required DateTime? when,
@@ -106,6 +127,69 @@ void main() {
     );
     expect(other.isEmpty, isTrue);
   });
+
+  test(
+    'a one-shot check-in coexists with the forecast and binds to a profile',
+    () async {
+      final now = DateTime.now();
+      final today = cycleDate(now);
+      final state = CycleData(
+        enabled: true,
+        reminderEnabled: true,
+        reminderHour: 16,
+        reminderMinute: 42,
+        records: [
+          PeriodRecord(
+            id: 'record',
+            start: DateTime(now.year, now.month, now.day - 4),
+          ),
+        ],
+      );
+      await repo.save(state, generation: 0);
+      expect(
+        notifications.checkIn,
+        DateTime(now.year, now.month, now.day, 16, 42),
+      );
+      expect(notifications.question, l10nEn.cycleCheckIn);
+      expect(
+        notifications.scheduled,
+        DateTime(now.year, now.month, now.day + 21, 16, 42),
+      );
+      final token = notifications.token!;
+      expect(token, isNot(contains('record')));
+      expect(await repo.handleCheckIn((token: token, ended: null)), isTrue);
+      expect(repo.data.periodLengths, isEmpty);
+      final original = db.current;
+      db.switchTo(await Hive.openBox<String>('other'));
+      await Future<void>.delayed(Duration.zero);
+      expect(notifications.checkIn, isNull);
+      await repo.save(state, generation: 1);
+      expect(await repo.handleCheckIn((token: token, ended: true)), isFalse);
+      expect(repo.data.periodLengths, isEmpty);
+      db.switchTo(original);
+      await Future<void>.delayed(Duration.zero);
+      expect(await repo.handleCheckIn((token: token, ended: false)), isTrue);
+      expect(repo.data.pending!.continuedThrough, today);
+      expect(
+        notifications.checkIn,
+        DateTime(now.year, now.month, now.day + 1, 16, 42),
+      );
+      expect(await repo.handleCheckIn((token: token, ended: true)), isFalse);
+      await repo.save(state.copyWith(reminderEnabled: false), generation: 2);
+      expect(notifications.checkIn, isNull);
+      expect(notifications.scheduled, isNull);
+      expect(await repo.handleCheckIn((token: token, ended: true)), isFalse);
+      await repo.save(state, generation: 2);
+      db.restorePending = true;
+      expect(await repo.handleCheckIn((token: token, ended: true)), isFalse);
+      db.restorePending = false;
+      expect(await repo.handleCheckIn((token: token, ended: true)), isTrue);
+      expect(repo.data.periodLengths, [5]);
+      expect(notifications.checkIn, isNull);
+      expect(notifications.scheduled, isNotNull);
+      expect(await repo.handleCheckIn((token: token, ended: true)), isFalse);
+    },
+  );
 
   Widget app(Widget child, {double scale = 1, bool dark = false}) =>
       MaterialApp(
@@ -482,6 +566,86 @@ void main() {
     repo = _EditorRepository(db, notifications, data);
     locator.registerSingleton<CycleRepository>(repo);
   }
+
+  testWidgets('start offers a one-tap stop and an opt-in for reminders', (
+    tester,
+  ) async {
+    await useMemoryRepository(repo.data);
+    await tester.pumpWidget(app(const Scaffold(body: CyclePage())));
+    await tester.tap(find.text(l10nEn.cycleStarted));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+    final id = repo.data.pending!.id;
+    expect(find.text(l10nEn.cycleEnableReminders), findsOneWidget);
+    await tester.tap(find.text(l10nEn.cycleStopToday));
+    await tester.pumpAndSettle();
+    expect(repo.data.records.single.id, id);
+    expect(repo.data.periodLengths, [1]);
+    expect(find.text(l10nEn.cycleEndedToday), findsOneWidget);
+  });
+
+  testWidgets('the last estimated day offers a direct Yes and a bounded No', (
+    tester,
+  ) async {
+    final today = cycleDate(DateTime.now());
+    final state = repo.data.copyWith(
+      records: [
+        PeriodRecord(
+          id: 'current',
+          start: DateTime(today.year, today.month, today.day - 4),
+        ),
+      ],
+    );
+    await useMemoryRepository(state);
+    await tester.pumpWidget(app(const Scaffold(body: CyclePage())));
+    expect(find.text(l10nEn.cycleCheckIn), findsOneWidget);
+    await tester.tap(find.text(l10nEn.cycleCheckInNo));
+    await tester.pumpAndSettle();
+    expect(
+      repo.data.checkInDay,
+      DateTime(today.year, today.month, today.day + 1),
+    );
+    expect(find.text(l10nEn.cycleCheckInTomorrow), findsOneWidget);
+    expect(find.text(l10nEn.cycleCheckIn), findsNothing);
+    await repo.save(state, generation: 0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.cycleCheckInYes));
+    await tester.pumpAndSettle();
+    expect(repo.data.records.single.end, today);
+    expect(repo.data.periodLengths, [5]);
+  });
+
+  testWidgets(
+    'missed check-ins allow another start and single-tap date correction',
+    (tester) async {
+      final now = DateTime.now();
+      final first = DateTime(now.year, now.month - 1, 1);
+      final last = DateTime(first.year, first.month, 3);
+      await useMemoryRepository(
+        repo.data.copyWith(
+          records: [PeriodRecord(id: 'old', start: first, gapBefore: true)],
+        ),
+      );
+      await tester.pumpWidget(app(const Scaffold(body: CyclePage())));
+      expect(find.text(l10nEn.cycleEndUnconfirmed), findsOneWidget);
+      expect(find.text(l10nEn.cycleStarted), findsOneWidget);
+      await tester.tap(find.text(l10nEn.cyclePickEnd));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(day(last));
+      await tester.tap(day(last));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel),
+      );
+      await tester.pumpAndSettle();
+      expect(repo.data.records.single.start, first);
+      expect(repo.data.records.single.end, last);
+      expect(repo.data.records.single.gapBefore, isTrue);
+      expect(repo.data.records.single.id, 'old');
+      expect(repo.data.periodLengths, [3]);
+    },
+  );
 
   testWidgets('averages sit below the calendar and explain left-out cycles', (
     tester,

@@ -217,8 +217,7 @@ class _CycleCalendarState extends State<CycleCalendar> {
             final predicted =
                 widget.showPrediction &&
                 !recorded &&
-                !cycleDate(day).isBefore(cycleDate(DateTime.now())) &&
-                widget.data.predictedOn(day);
+                widget.data.estimatedOn(day, DateTime.now());
             if (!recorded && !predicted) return null;
             return Positioned.fill(child: CycleDateRing(predicted: predicted));
           },

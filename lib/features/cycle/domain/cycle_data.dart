@@ -10,7 +10,17 @@ int cycleDays(DateTime from, DateTime to) => DateTime.utc(
 class PeriodRecord {
   final String id;
   final DateTime start;
+
+  /// Only a user-confirmed last day counts towards average duration.
   final DateTime? end;
+
+  /// The last day the user explicitly answered "still going".
+  final DateTime? continuedThrough;
+
+  /// Freeze a missed check-in when a later cycle is logged. This keeps the
+  /// first start without making the estimated date a completed observation.
+  final DateTime? estimatedEnd;
+  bool get pending => end == null && estimatedEnd == null;
 
   /// Exclude the interval ending at this start when logging was incomplete.
   final bool gapBefore;
@@ -19,6 +29,8 @@ class PeriodRecord {
     required this.id,
     required this.start,
     this.end,
+    this.continuedThrough,
+    this.estimatedEnd,
     this.gapBefore = false,
   });
 
@@ -26,6 +38,9 @@ class PeriodRecord {
     'id': id,
     'start': start.toIso8601String(),
     'end': end?.toIso8601String(),
+    if (continuedThrough != null)
+      'continuedThrough': continuedThrough!.toIso8601String(),
+    if (estimatedEnd != null) 'estimatedEnd': estimatedEnd!.toIso8601String(),
     'gapBefore': gapBefore,
   };
 
@@ -35,6 +50,12 @@ class PeriodRecord {
     end: json['end'] == null
         ? null
         : cycleDate(DateTime.parse(json['end'] as String)),
+    continuedThrough: json['continuedThrough'] == null
+        ? null
+        : cycleDate(DateTime.parse(json['continuedThrough'] as String)),
+    estimatedEnd: json['estimatedEnd'] == null
+        ? null
+        : cycleDate(DateTime.parse(json['estimatedEnd'] as String)),
     gapBefore: json['gapBefore'] as bool? ?? false,
   );
 }
@@ -158,11 +179,86 @@ class CycleData {
         : DateTime(start.year, start.month, start.day + averageCycle.round());
   }
 
-  bool recordedOn(DateTime day, DateTime today) => records.any(
-    (r) =>
-        !cycleDate(day).isBefore(r.start) &&
-        !cycleDate(day).isAfter(r.end ?? cycleDate(today)),
-  );
+  PeriodRecord? get pending => records.where((r) => r.pending).firstOrNull;
+
+  /// The start is day one. A negative answer only extends to the next local
+  /// calendar day. Legacy open records get the same finite window on read.
+  DateTime? get checkInDay {
+    final row = pending;
+    if (row == null) return null;
+    final from = row.continuedThrough ?? row.start;
+    final offset = row.continuedThrough == null ? averagePeriod.round() - 1 : 1;
+    return DateTime(from.year, from.month, from.day + offset);
+  }
+
+  bool expiredOn(DateTime today) =>
+      checkInDay?.isBefore(cycleDate(today)) ?? false;
+
+  CycleData answerCheckIn({required bool ended, required DateTime day}) {
+    final row = pending;
+    if (row == null) throw StateError('No pending cycle');
+    final date = cycleDate(day);
+    if (date.isBefore(row.start) || (!ended && date != checkInDay)) {
+      throw const FormatException('Invalid check-in date');
+    }
+    final updated = PeriodRecord(
+      id: row.id,
+      start: row.start,
+      gapBefore: row.gapBefore,
+      end: ended ? date : null,
+      continuedThrough: ended ? null : date,
+    );
+    return copyWith(
+      records: [for (final r in records) r.id == row.id ? updated : r],
+    );
+  }
+
+  /// A missed answer must never block the next start. Keep the old record
+  /// editable in History, with its estimated end separate from confirmed ends.
+  CycleData withRecord(PeriodRecord updated) {
+    final due = checkInDay;
+    return copyWith(
+      records: [
+        for (final r in records)
+          if (r.id != updated.id)
+            if (r.pending && due != null && updated.start.isAfter(due))
+              PeriodRecord(
+                id: r.id,
+                start: r.start,
+                gapBefore: r.gapBefore,
+                continuedThrough: r.continuedThrough,
+                estimatedEnd: due,
+              )
+            else
+              r,
+        updated,
+      ],
+      clearExpected: true,
+    );
+  }
+
+  bool recordedOn(DateTime day, DateTime today) {
+    final date = cycleDate(day);
+    return !date.isAfter(cycleDate(today)) &&
+        records.any(
+          (r) =>
+              !date.isBefore(r.start) &&
+              !date.isAfter(r.end ?? r.continuedThrough ?? r.start),
+        );
+  }
+
+  /// Only the confirmed portion gets a solid ring. The remainder of the
+  /// finite estimate stays dotted even if the check-in was missed.
+  bool estimatedOn(DateTime day, DateTime today) {
+    final date = cycleDate(day);
+    return records.any(
+          (r) =>
+              r.end == null &&
+              date.isAfter(r.continuedThrough ?? r.start) &&
+              !date.isAfter(r.estimatedEnd ?? checkInDay!),
+        ) ||
+        (!date.isBefore(cycleDate(today)) && predictedOn(day));
+  }
 
   /// Forecasts repeat without end. Starts are spaced by the unrounded average
   /// from one anchor, so a 29.4-day average does not drift over the months.
@@ -198,15 +294,22 @@ class CycleData {
     final ids = <String>{};
     for (var i = 0; i < rows.length; i++) {
       final r = rows[i];
+      final last = r.end ?? r.estimatedEnd ?? r.continuedThrough;
+      final previousEnd = i == 0
+          ? null
+          : rows[i - 1].end ?? rows[i - 1].estimatedEnd;
       if (r.id.isEmpty ||
           !ids.add(r.id) ||
-          (r.end != null && r.end!.isBefore(r.start)) ||
+          (r.end != null &&
+              (r.estimatedEnd != null || r.continuedThrough != null)) ||
+          (last != null && last.isBefore(r.start)) ||
+          (r.continuedThrough != null &&
+              (r.continuedThrough!.isBefore(r.start) ||
+                  (r.estimatedEnd?.isBefore(r.continuedThrough!) ?? false))) ||
           (today != null &&
               (r.start.isAfter(cycleDate(today)) ||
-                  (r.end?.isAfter(cycleDate(today)) ?? false))) ||
-          (i > 0 &&
-              (rows[i - 1].end == null ||
-                  !r.start.isAfter(rows[i - 1].end!)))) {
+                  (last?.isAfter(cycleDate(today)) ?? false))) ||
+          (i > 0 && (previousEnd == null || !r.start.isAfter(previousEnd)))) {
         throw const FormatException('Overlapping or invalid period dates');
       }
     }

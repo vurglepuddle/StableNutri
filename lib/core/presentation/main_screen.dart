@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/launcher_widget_service.dart';
 import 'package:opennutritracker/core/utils/meal_time_slot.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
@@ -42,6 +43,37 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   bool _widgetEventPending = false;
   bool _dependenciesReady = false;
   CycleRepository? _cycle;
+  StreamSubscription<CycleCheckIn>? _checkIns;
+  int _cycleView = 0;
+
+  Future<void> _openCheckIn(CycleCheckIn response) async {
+    if (!mounted) return;
+    try {
+      final handled = await _cycle!.handleCheckIn(response);
+      if (!mounted || !handled) return;
+      if (ModalRoute.of(context)?.isCurrent == false) {
+        // Keep any unfinished entry underneath the reminder.
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (context) => Scaffold(
+              appBar: AppBar(title: Text(S.of(context).cycleLabel)),
+              body: const CyclePage(),
+            ),
+          ),
+        );
+        return;
+      }
+      setState(() {
+        _selectedDestination = MainDestination.cycle;
+        _cycleView++;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(S.of(context).cycleSaveFailed)));
+    }
+  }
 
   void _cycleChanged() {
     if (!mounted) return;
@@ -59,6 +91,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (locator.isRegistered<CycleRepository>()) {
       _cycle = locator<CycleRepository>();
       _cycle!.addListener(_cycleChanged);
+      _checkIns = _cycle!.notifications.cycleCheckIns.listen(_openCheckIn);
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || !_cycle!.data.reminderEnabled) return;
+        try {
+          await _cycle!.notifications.deliverLaunchCheckIn();
+        } catch (_) {
+          // The in-app question still works if the platform is unavailable.
+        }
+      });
     }
     WidgetsBinding.instance.addObserver(this);
     _widgetEvents = LauncherWidgetService.events.listen(
@@ -70,6 +111,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _cycle?.removeListener(_cycleChanged);
+    _checkIns?.cancel();
     _widgetEvents?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -183,7 +225,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             for (var i = 0; i < _bodyPages.length; i++)
               if (i == MainDestination.cycle.index)
                 (_cycle?.data.enabled ?? false)
-                    ? const CyclePage()
+                    ? CyclePage(key: ValueKey(_cycleView))
                     : const SizedBox.shrink()
               else
                 _bodyPages[i],

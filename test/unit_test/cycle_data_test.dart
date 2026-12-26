@@ -44,6 +44,74 @@ void main() {
     expect(gap.cycleLengths, isEmpty);
     expect(gap.records.length, 2);
   });
+  test('check-in uses the inclusive rounded mean, or a one-day estimate', () {
+    final first = CycleData(guessedPeriodDays: 1, records: [row('a', 31)]);
+    expect(first.checkInDay, DateTime(2026, 1, 31));
+    final data = CycleData(
+      records: [row('a', -29, end: -26), row('b', 1, end: 5), row('c', 31)],
+    );
+    expect(data.averagePeriod, 4.5);
+    expect(data.checkInDay, DateTime(2026, 2, 4));
+    expect(data.expiredOn(DateTime(2026, 2, 4, 23)), isFalse);
+    expect(data.expiredOn(DateTime(2026, 2, 5)), isTrue);
+  });
+
+  test('an unanswered legacy start expires without inventing a duration', () {
+    final legacy = CycleData.decode(
+      CycleData(records: [row('a', 1, gap: true)]).encode(),
+    );
+    final today = DateTime(2026, 2, 2);
+    expect(legacy.recordedOn(DateTime(2026, 1, 1), today), isTrue);
+    expect(legacy.recordedOn(DateTime(2026, 1, 5), today), isFalse);
+    expect(legacy.estimatedOn(DateTime(2026, 1, 5), today), isTrue);
+    expect(legacy.estimatedOn(DateTime(2026, 1, 6), today), isFalse);
+    expect(legacy.recordedOn(today, today), isFalse);
+    expect(legacy.periodLengths, isEmpty);
+    expect(
+      () => legacy.withRecord(row('b', 5)).validate(today: today),
+      throwsFormatException,
+    );
+    final next = CycleData.decode(legacy.withRecord(row('b', 31)).encode());
+    next.validate(today: today);
+    expect(next.sorted.first.estimatedEnd, DateTime(2026, 1, 5));
+    expect(next.sorted.first.end, isNull);
+    expect(next.sorted.first.gapBefore, isTrue);
+    expect(next.pending!.id, 'b');
+    expect(next.periodLengths, isEmpty);
+    expect(next.cycleLengths, [30]);
+    final corrected = next.withRecord(row('a', 1, end: 4));
+    corrected.validate(today: today);
+    expect(corrected.periodLengths, [4]);
+  });
+
+  test('No extends a single day and Yes preserves start, gap and forecast', () {
+    final data = CycleData(
+      records: [row('a', 27, gap: true)],
+      expectedOverride: DateTime(2026, 2, 26),
+    );
+    final last = DateTime(2026, 1, 31);
+    final tomorrow = DateTime(2026, 2, 1);
+    final more = CycleData.decode(
+      data.answerCheckIn(ended: false, day: last).encode(),
+    );
+    expect(more.periodLengths, isEmpty);
+    expect(more.recordedOn(last, last), isTrue);
+    expect(more.recordedOn(tomorrow, tomorrow), isFalse);
+    expect(more.checkInDay, tomorrow);
+    expect(more.expiredOn(DateTime(2026, 2, 2)), isTrue);
+    expect(
+      () => more.answerCheckIn(ended: false, day: last),
+      throwsFormatException,
+    );
+    final done = more.answerCheckIn(ended: true, day: tomorrow);
+    done.validate(today: tomorrow);
+    expect(done.records.single.id, 'a');
+    expect(done.records.single.start, DateTime(2026, 1, 27));
+    expect(done.records.single.gapBefore, isTrue);
+    expect(done.periodLengths, [6]);
+    expect(done.checkInDay, isNull);
+    expect(done.expectedOverride, data.expectedOverride);
+  });
   CycleData history(List<int> intervals) {
     var start = DateTime(2025, 1, 6);
     final rows = <PeriodRecord>[];

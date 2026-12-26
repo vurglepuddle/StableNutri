@@ -273,7 +273,7 @@ class _PeriodEditorPageState extends State<PeriodEditorPage> {
       widget.record?.start ?? (widget.past ? null : cycleDate(DateTime.now()));
   late DateTime? end = widget.record?.end;
   late bool ongoing = widget.record != null
-      ? widget.record!.end == null
+      ? widget.record!.pending && !widget.data.expiredOn(DateTime.now())
       : !widget.past;
   late bool gap = widget.record?.gapBefore ?? false;
   String? error;
@@ -293,14 +293,11 @@ class _PeriodEditorPageState extends State<PeriodEditorPage> {
                 start: start!,
                 end: ongoing ? null : end,
                 gapBefore: gap,
+                continuedThrough: ongoing && start == widget.record?.start
+                    ? widget.record?.continuedThrough
+                    : null,
               );
-              final next = widget.data.copyWith(
-                records: [
-                  ...widget.data.records.where((r) => r.id != updated.id),
-                  updated,
-                ],
-                clearExpected: true,
-              );
+              final next = widget.data.withRecord(updated);
               try {
                 next.validate(today: DateTime.now());
                 Navigator.pop(context, next);
@@ -354,6 +351,7 @@ class _PeriodEditorPageState extends State<PeriodEditorPage> {
                 identifier: 'cycle-record-ongoing',
                 child: SwitchListTile.adaptive(
                   title: Text(s.cycleOngoing),
+                  subtitle: Text(s.cycleOngoingHint),
                   value: ongoing,
                   onChanged: (value) => setState(() {
                     ongoing = value;

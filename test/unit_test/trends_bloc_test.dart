@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -32,19 +33,26 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
-import '../fixture/meal_entity_fixtures.dart';
-
 class _Intakes extends Fake implements IntakeRepository {
   final entries = <IntakeDBO>[];
 
-  void log(DateTime dateTime) {
+  void log(DateTime dateTime, {double amount = 30}) {
     entries.add(
       IntakeDBO(
         id: entries.length.toString(),
         unit: 'g',
-        amount: 30,
+        amount: amount,
         type: IntakeTypeDBO.snack,
-        meal: MealDBO.fromMealEntity(MealEntityFixtures.mealOne),
+        meal: MealDBO.fromJson({
+          'source': 'custom',
+          'mealUnit': 'g',
+          'nutriments': {
+            'energyKcal100': 200,
+            'carbohydrates100': 30,
+            'fat100': 4,
+            'proteins100': 11,
+          },
+        }),
         dateTime: dateTime,
       ),
     );
@@ -250,6 +258,40 @@ void main() {
       expect(trackedDay.rangeCalls.single.end, endOfToday);
     });
 
+    test('missing and stale counters cannot move food between days', () async {
+      final clock = DayBoundaryCalc.clock;
+      addTearDown(() => DayBoundaryCalc.clock = clock);
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 12, 12);
+      config.offsetMinutes = 270;
+      final first = DateTime(2026, 10, 10);
+      final second = DateTime(2026, 10, 11);
+      intakes.log(first, amount: 100); // A date-only import.
+      intakes.log(DateTime(2026, 10, 11, 4, 29), amount: 50);
+      intakes.log(DateTime(2026, 10, 11, 4, 30), amount: 25);
+      trackedDay.result = [
+        TrackedDayEntity(day: second, calorieGoal: 2100, caloriesTracked: 920),
+        TrackedDayEntity(
+          day: DateTime(2026, 10, 12),
+          calorieGoal: 1900,
+          caloriesTracked: 500,
+        ),
+      ];
+
+      for (final range in [7, 30, 90, 0]) {
+        final result = await load(LoadTrendsEvent(rangeDays: range));
+        final state = result.last as TrendsLoaded;
+        expect(state.foodByDay, {
+          first: (kcal: 300.0, carbs: 45.0, fat: 6.0, protein: 16.5),
+          second: (kcal: 50.0, carbs: 7.5, fat: 1.0, protein: 2.75),
+        });
+        expect(state.goalDays.first.calorieGoal, 2100);
+        expect(state.goalDays.first.caloriesTracked, 920);
+        expect(state.foodStreak.current, 2);
+        expect(state.weeklyNutrients!.loggedDays, 2);
+        expect(state.windowDays, range == 0 ? 3 : range);
+      }
+    });
+
     test('food streak ignores chart range and calorie ratings', () async {
       final clock = DayBoundaryCalc.clock;
       addTearDown(() => DayBoundaryCalc.clock = clock);
@@ -305,6 +347,9 @@ void main() {
         final tab = ValueNotifier(MainDestination.trends);
         addTearDown(tab.dispose);
         intakes.log(DateTime(2026, 12, 24, 12));
+        trackedDay.result = [
+          TrackedDayEntity(day: now, calorieGoal: 1800, caloriesTracked: 999),
+        ];
         await tester.pumpWidget(
           MaterialApp(
             localizationsDelegates: const [
@@ -339,16 +384,27 @@ void main() {
         expect(current(), '1');
         tab.value = MainDestination.today;
         await tester.pump();
-        intakes.log(now);
+        intakes.log(now, amount: 75);
         tab.value = MainDestination.trends;
         await tester.pumpAndSettle();
         expect(current(), '2');
+        LineChartData calories() =>
+            tester.widget<LineChart>(find.byType(LineChart).first).data;
+        final chart = calories();
+        final bar = chart.lineBarsData.single;
+        expect(bar.spots.map((s) => s.y), [0, 0, 0, 0, 0, 60, 150]);
+        expect(chart.extraLinesData.horizontalLines.single.y, 1800);
+        final tooltip = chart.lineTouchData.touchTooltipData.getTooltipItems([
+          LineBarSpot(bar, 0, bar.spots[5]),
+        ]).single!;
+        expect(tooltip.text, 'Dec 24, 2026\n60 kcal');
         tab.value = MainDestination.today;
         await tester.pump();
         intakes.entries.removeLast();
         tab.value = MainDestination.trends;
         await tester.pumpAndSettle();
         expect(current(), '1');
+        expect(calories().lineBarsData.single.spots.last.y, 0);
         now = DateTime(2026, 12, 26);
         await tester.pump(const Duration(seconds: 4));
         await tester.pumpAndSettle();

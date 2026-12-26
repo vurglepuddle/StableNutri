@@ -71,8 +71,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         // span fall out of the earliest data point below.
         final isAll = event.rangeDays == 0;
         final fetchDays = isAll ? 3650 : event.rangeDays;
-        final days = await _getTrackedDayUsecase.getTrackedDaysByRange(
-          CalendarDayCalc.addDays(today, 1 - fetchDays),
+        final start = CalendarDayCalc.addDays(today, 1 - fetchDays);
+        final goalDays = await _getTrackedDayUsecase.getTrackedDaysByRange(
+          start,
           endOfToday,
         );
         // The full weight history; the chart windows it for display. This
@@ -89,6 +90,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         // days actually have a food entry. Read the active profile once.
         final intakes = await intakeRepository.getAllIntakesDBO();
         final foodDays = <DateTime>{};
+        final foodByDay = <DateTime, DailyFoodTotals>{};
         final weekStart = CalendarDayCalc.addDays(today, -6);
         final thisWeek = <IntakeEntity>[];
         for (final intake in intakes) {
@@ -97,10 +99,23 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
             intake.dateTime,
             offset,
           );
+          if (day.isAfter(today)) continue;
           foodDays.add(day);
-          if (!day.isBefore(weekStart) && !day.isAfter(today)) {
-            thisWeek.add(IntakeEntity.fromIntakeDBO(intake));
-          }
+          if (day.isBefore(start) && day.isBefore(weekStart)) continue;
+          final item = IntakeEntity.fromIntakeDBO(intake);
+          if (!day.isBefore(weekStart)) thisWeek.add(item);
+          if (day.isBefore(start)) continue;
+
+          // Old tracked-day counters can combine multiple dates or be absent
+          // altogether. Total the same snapshots as Today, keeping historical
+          // goal rows separate. Reading a chart never changes stored history.
+          final previous = foodByDay[day];
+          foodByDay[day] = (
+            kcal: (previous?.kcal ?? 0) + item.totalKcal,
+            carbs: (previous?.carbs ?? 0) + item.totalCarbsGram,
+            fat: (previous?.fat ?? 0) + item.totalFatsGram,
+            protein: (previous?.protein ?? 0) + item.totalProteinsGram,
+          );
         }
         final weeklyNutrients = WeeklyNutrients.calculate(
           thisWeek,
@@ -132,7 +147,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
             if (earliest == null || d.isBefore(earliest!)) earliest = d;
           }
 
-          for (final d in days) {
+          for (final day in foodByDay.keys) {
+            consider(day);
+          }
+          for (final d in goalDays) {
             consider(DateTime(d.day.year, d.day.month, d.day.day));
           }
           for (final w in weight) {
@@ -163,7 +181,8 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
             nutrientVisibility: config.nutrientPanelVisibility,
             rangeDays: event.rangeDays,
             windowDays: windowDays,
-            days: days,
+            goalDays: goalDays,
+            foodByDay: Map.unmodifiable(foodByDay),
             foodStreak: streakStats(foodDays, today),
             dayStartOffsetMinutes: offset,
             weight: weight,

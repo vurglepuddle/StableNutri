@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:opennutritracker/core/presentation/main_navigation.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/weekly_nutrients_card.dart';
@@ -138,12 +140,17 @@ class _TrendsView extends StatelessWidget {
             const SizedBox(height: Dimens.spacing16),
             _CaloriesTrendCard(
               today: state.logicalToday,
-              days: state.days,
+              foodByDay: state.foodByDay,
+              goalDays: state.goalDays,
               rangeDays: state.windowDays,
               palette: palette,
             ),
             const SizedBox(height: Dimens.spacing16),
-            _MacrosTrendCard(days: state.days, palette: palette),
+            _MacrosTrendCard(
+              foodByDay: state.foodByDay,
+              goalDays: state.goalDays,
+              palette: palette,
+            ),
             const SizedBox(height: Dimens.spacing16),
             if (state.showWaterTracking) ...[
               _WaterTrendCard(
@@ -326,12 +333,14 @@ class _WeekDeltaChip extends StatelessWidget {
 
 class _CaloriesTrendCard extends StatelessWidget {
   final DateTime today;
-  final List<TrackedDayEntity> days;
+  final Map<DateTime, DailyFoodTotals> foodByDay;
+  final List<TrackedDayEntity> goalDays;
   final int rangeDays;
   final AppPalette palette;
   const _CaloriesTrendCard({
     required this.today,
-    required this.days,
+    required this.foodByDay,
+    required this.goalDays,
     required this.rangeDays,
     required this.palette,
   });
@@ -342,17 +351,20 @@ class _CaloriesTrendCard extends StatelessWidget {
     final accent = Theme.of(context).colorScheme.primary;
     final energyUnit = EnergyDisplay.unitLabel(context);
     final factor = EnergyDisplay.convert(context, 1);
-    final byDay = {
-      for (final d in days) DateTime(d.day.year, d.day.month, d.day.day): d,
+    final goalsByDay = {
+      for (final d in goalDays) DateTime(d.day.year, d.day.month, d.day.day): d,
     };
-    // Full per-day series across the window; missing days contribute 0 tracked.
+    final start = CalendarDayCalc.addDays(today, 1 - rangeDays);
+    final dates = DateFormat.yMMMd(
+      Localizations.localeOf(context).toLanguageTag(),
+    );
     final spots = <FlSpot>[];
     final goals = <double>[];
     for (int i = 0; i < rangeDays; i++) {
-      final day = CalendarDayCalc.addDays(today, i + 1 - rangeDays);
-      final d = byDay[DateTime(day.year, day.month, day.day)];
-      spots.add(FlSpot(i.toDouble(), (d?.caloriesTracked ?? 0) * factor));
-      if (d != null && d.calorieGoal > 0) goals.add(d.calorieGoal * factor);
+      final day = CalendarDayCalc.addDays(start, i);
+      spots.add(FlSpot(i.toDouble(), (foodByDay[day]?.kcal ?? 0) * factor));
+      final goal = goalsByDay[day]?.calorieGoal;
+      if (goal != null && goal > 0) goals.add(goal * factor);
     }
     final avgGoal = goals.isEmpty
         ? 0.0
@@ -386,9 +398,12 @@ class _CaloriesTrendCard extends StatelessWidget {
                   titlesData: const FlTitlesData(show: false),
                   lineTouchData: LineTouchData(
                     touchTooltipData: LineTouchTooltipData(
+                      fitInsideHorizontally: true,
+                      fitInsideVertically: true,
                       getTooltipItems: (spots) => [
                         for (final s in spots)
                           LineTooltipItem(
+                            '${dates.format(CalendarDayCalc.addDays(start, s.x.round()))}\n'
                             '${s.y.round()} $energyUnit',
                             text.labelMedium ?? const TextStyle(),
                           ),
@@ -563,9 +578,14 @@ class _WaterTrendCard extends StatelessWidget {
 }
 
 class _MacrosTrendCard extends StatelessWidget {
-  final List<TrackedDayEntity> days;
+  final Map<DateTime, DailyFoodTotals> foodByDay;
+  final List<TrackedDayEntity> goalDays;
   final AppPalette palette;
-  const _MacrosTrendCard({required this.days, required this.palette});
+  const _MacrosTrendCard({
+    required this.foodByDay,
+    required this.goalDays,
+    required this.palette,
+  });
 
   double _avg(Iterable<double?> values) {
     final present = values.whereType<double>().toList();
@@ -579,9 +599,9 @@ class _MacrosTrendCard extends StatelessWidget {
     final rows = [
       (
         S.of(context).carbsLabel,
-        _avg(days.map((d) => d.carbsTracked)),
+        _avg(foodByDay.values.map((d) => d.carbs)),
         _avg(
-          days
+          goalDays
               .map((d) => d.carbsGoal)
               .where((goal) => goal != null && goal > 0),
         ),
@@ -589,17 +609,19 @@ class _MacrosTrendCard extends StatelessWidget {
       ),
       (
         S.of(context).fatLabel,
-        _avg(days.map((d) => d.fatTracked)),
+        _avg(foodByDay.values.map((d) => d.fat)),
         _avg(
-          days.map((d) => d.fatGoal).where((goal) => goal != null && goal > 0),
+          goalDays
+              .map((d) => d.fatGoal)
+              .where((goal) => goal != null && goal > 0),
         ),
         palette.fat,
       ),
       (
         S.of(context).proteinLabel,
-        _avg(days.map((d) => d.proteinTracked)),
+        _avg(foodByDay.values.map((d) => d.protein)),
         _avg(
-          days
+          goalDays
               .map((d) => d.proteinGoal)
               .where((goal) => goal != null && goal > 0),
         ),

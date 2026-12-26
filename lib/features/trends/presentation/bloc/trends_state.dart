@@ -15,6 +15,14 @@ class TrendsLoading extends TrendsState {
   const TrendsLoading();
 }
 
+/// Actual logged food per logical diary day, independent of saved targets.
+typedef DailyFoodTotals = ({
+  double kcal,
+  double carbs,
+  double fat,
+  double protein,
+});
+
 class TrendsLoaded extends TrendsState {
   final DateTime logicalToday;
   final bool usesImperialFoodUnits;
@@ -22,7 +30,8 @@ class TrendsLoaded extends TrendsState {
   final Map<String, bool> nutrientVisibility;
   final int rangeDays; // the selected range chip: 7, 30, 90, or 0 for "All"
   final int windowDays; // effective span the charts plot over (resolved "All")
-  final List<TrackedDayEntity> days; // tracked days over the selected window
+  final List<TrackedDayEntity> goalDays;
+  final Map<DateTime, DailyFoodTotals> foodByDay;
   final FoodStreak foodStreak;
   final int dayStartOffsetMinutes;
   final List<WeightLogEntity> weight; // full weight history, windowed in the UI
@@ -42,7 +51,8 @@ class TrendsLoaded extends TrendsState {
     this.nutrientVisibility = const {},
     required this.rangeDays,
     required this.windowDays,
-    required this.days,
+    required this.goalDays,
+    required this.foodByDay,
     required this.foodStreak,
     required this.dayStartOffsetMinutes,
     required this.weight,
@@ -62,7 +72,8 @@ class TrendsLoaded extends TrendsState {
     usesImperialFoodUnits,
     rangeDays,
     windowDays,
-    days,
+    goalDays,
+    foodByDay,
     foodStreak,
     dayStartOffsetMinutes,
     weight,

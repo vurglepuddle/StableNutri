@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -199,27 +200,30 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       amount: 100,
       type: widget.intakeType,
       meal: meal,
-      dateTime: widget.day,
+      dateTime: DayBoundaryCalc.entryTimeForAdd(widget.day),
     );
   }
 
   Future<void> _updateTrackedDay(IntakeEntity intake) async {
     final addTrackedDay = locator<AddTrackedDayUsecase>();
-    final hasTrackedDay = await addTrackedDay.hasTrackedDay(widget.day);
+    final day = intake.dateTime;
+    final hasTrackedDay = await addTrackedDay.hasTrackedDay(day);
     if (!hasTrackedDay) {
-      final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoal();
+      final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoalForEntry(
+        day,
+      );
       final macroGoal = locator<GetMacroGoalUsecase>();
       await addTrackedDay.addNewTrackedDay(
-        widget.day,
+        day,
         kcalGoal,
         await macroGoal.getCarbsGoal(kcalGoal),
         await macroGoal.getFatsGoal(kcalGoal),
         await macroGoal.getProteinsGoal(kcalGoal),
       );
     }
-    await addTrackedDay.addDayCaloriesTracked(widget.day, intake.totalKcal);
+    await addTrackedDay.addDayCaloriesTracked(day, intake.totalKcal);
     await addTrackedDay.addDayMacrosTracked(
-      widget.day,
+      day,
       carbsTracked: intake.totalCarbsGram,
       fatTracked: intake.totalFatsGram,
       proteinTracked: intake.totalProteinsGram,

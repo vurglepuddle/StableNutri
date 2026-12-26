@@ -6,15 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
-import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
-import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
+import 'package:opennutritracker/features/meal_detail/domain/get_meal_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_library_item_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -44,16 +42,15 @@ class _Macros extends Fake implements GetMacroGoalUsecase {}
 
 class _Goal extends Fake implements GetKcalGoalUsecase {
   @override
-  Future<double> getKcalGoal({
-    UserEntity? userEntity,
-    double? totalKcalActivitiesParam,
-    double? kcalUserAdjustment,
+  Future<double> getKcalGoalForEntry(
+    DateTime entry, {
+    bool useRangeUpper = false,
   }) async => 2000;
 }
 
-class _Day extends Fake implements GetTrackedDayUsecase {
+class _Day extends Fake implements GetMealDayUsecase {
   @override
-  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
+  Future<double> consumed(DateTime entry, {String? excludingId}) async => 0;
 }
 
 class _Config extends Fake implements ConfigEntity {

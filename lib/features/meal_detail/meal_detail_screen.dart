@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -15,6 +14,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_library_item_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -40,7 +40,8 @@ class MealDetailScreen extends StatefulWidget {
   State<MealDetailScreen> createState() => _MealDetailScreenState();
 }
 
-class _MealDetailScreenState extends State<MealDetailScreen> {
+class _MealDetailScreenState extends State<MealDetailScreen>
+    with WidgetsBindingObserver {
   static const String _initialQuantityMetric = '100';
   static const String _initialQuantityImperial = '1';
 
@@ -58,6 +59,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   late MealEntity meal;
   late DateTime _day;
+  Timer? _dayTimer;
+  int? _dayOffset;
   late IntakeTypeEntity intakeTypeEntity;
 
   /// The diary entry being edited, or null when adding the food.
@@ -86,14 +89,17 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   @override
   void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _mealDetailBloc = locator<MealDetailBloc>();
     _loadMicronutrientSetting();
     _scrollController.addListener(_onScroll);
-    super.initState();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _dayTimer?.cancel();
     quantityTextController.dispose();
     _scrollController.dispose();
     _showToolbarTitle.dispose();
@@ -110,7 +116,31 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     final config = await locator<GetConfigUsecase>().getConfig();
     if (mounted) {
       setState(() => _showMicronutrients = config.showMicronutrients);
+      if (_logged == null && !DayBoundaryCalc.isDayLabel(_day)) {
+        _dayOffset = config.dayStartOffsetTotalMinutes;
+        _scheduleDayRefresh();
+      }
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _initialized) _refreshTotals();
+  }
+
+  void _scheduleDayRefresh() {
+    _dayTimer?.cancel();
+    final offset = _dayOffset;
+    if (offset != null) {
+      _dayTimer = Timer(DayBoundaryCalc.untilNextDay(offset), _refreshTotals);
+    }
+  }
+
+  void _refreshTotals() {
+    if (!mounted) return;
+    final entry = _logged?.dateTime ?? DayBoundaryCalc.entryTimeForAdd(_day);
+    _mealDetailBloc.add(LoadDailyTotalsEvent(entry, editingId: _logged?.id));
+    _scheduleDayRefresh();
   }
 
   @override
@@ -127,7 +157,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     final logged = args.loggedIntake;
     _logged = logged;
 
-    _mealDetailBloc.add(LoadDailyTotalsEvent(_day));
+    _refreshTotals();
 
     if (logged != null) {
       // A logged entry keeps its own copy of the food, as it was logged.
@@ -204,8 +234,27 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     _selectedUnit = unit;
     quantityTextController.text = amount;
     _updatingSelection = false;
+    _updateNutrition(unit, amount);
+  }
+
+  void _updateNutrition(String unit, String amount) {
+    final logged = _logged;
+    // A saved amount can be more precise than the two decimals shown for
+    // servings or ounces. Preview exactly what Save will write.
+    final exactAmount =
+        logged != null &&
+            unit == _loggedUnit &&
+            amount == _loggedQuantity &&
+            meal.scalableServingQuantity == logged.meal.scalableServingQuantity
+        ? logged.amount
+        : null;
     _mealDetailBloc.add(
-      UpdateKcalEvent(meal: meal, selectedUnit: unit, totalQuantity: amount),
+      UpdateKcalEvent(
+        meal: meal,
+        selectedUnit: unit,
+        totalQuantity: amount,
+        exactAmount: exactAmount,
+      ),
     );
   }
 
@@ -440,11 +489,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   usesImperialUnits: _usesImperialUnits,
                 ),
                 DailyKcalOverview(
-                  // A logged entry is already in the day's total.
-                  dayKcalConsumed: math.max(
-                    0,
-                    dayKcalConsumed - (_logged?.totalKcal ?? 0),
-                  ),
+                  dayKcalConsumed: dayKcalConsumed,
                   dayKcalGoal: dayKcalGoal,
                   currentSelectionKcal: totalKcal,
                 ),
@@ -558,13 +603,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     }
     _userChangedSelection = true;
     setState(() => _selectedUnit = unit);
-    _mealDetailBloc.add(
-      UpdateKcalEvent(
-        meal: meal,
-        totalQuantity: quantityString,
-        selectedUnit: unit,
-      ),
-    );
+    _updateNutrition(unit, quantityString);
   }
 
   bool get _missingRequiredInfo {
@@ -610,13 +649,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     if (logged == null) return;
     final state = _mealDetailBloc.state;
     final s = S.of(context);
-    final untouched =
-        state.selectedUnit == _loggedUnit &&
-        quantityTextController.text == _loggedQuantity &&
-        meal.scalableServingQuantity == logged.meal.scalableServingQuantity;
-    final amount = untouched
-        ? logged.amount
-        : double.tryParse(state.totalQuantityConverted);
+    final amount = double.tryParse(state.totalQuantityConverted);
     final typed = double.tryParse(
       quantityTextController.text.replaceAll(',', '.'),
     );

@@ -41,7 +41,7 @@ class AddTrackedDayUsecase {
     DateTime day,
     double caloriesTracked,
   ) async {
-    _trackedDayRepository.addDayTrackedCalories(day, caloriesTracked);
+    await _trackedDayRepository.addDayTrackedCalories(day, caloriesTracked);
   }
 
   Future<void> removeDayCaloriesTracked(
@@ -123,7 +123,7 @@ class AddTrackedDayUsecase {
 
   /// #173 (+follow-up): persist user-configured per-nutrient goals for
   /// the day. Each argument is optional; passing null leaves that
-  /// nutrient's stored goal alone. Null on disk means "use the default
+  /// nutrient's stored goal alone unless [replaceAll] is true. Null on disk means "use the default
   /// reference". Covers the original three (fibre / sat fat / sugars)
   /// plus the seven follow-up nutrients (sodium, calcium, iron,
   /// potassium, vitamin D, vitamin B12, magnesium).
@@ -139,6 +139,7 @@ class AddTrackedDayUsecase {
     double? vitaminDGoal,
     double? vitaminB12Goal,
     double? magnesiumGoal,
+    bool replaceAll = false,
   }) async {
     await _trackedDayRepository.updateDayNutrientGoals(
       day,
@@ -152,6 +153,7 @@ class AddTrackedDayUsecase {
       vitaminDGoal: vitaminDGoal,
       vitaminB12Goal: vitaminB12Goal,
       magnesiumGoal: magnesiumGoal,
+      replaceAll: replaceAll,
     );
   }
 

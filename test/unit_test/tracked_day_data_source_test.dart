@@ -363,6 +363,16 @@ void main() {
       },
     );
 
+    test('replacing a complete goal set clears the reset fields', () async {
+      await ds.saveTrackedDay(seed());
+      await ds.updateDayNutrientGoals(day, fibreGoal: 38, sodiumGoal: 1500);
+      await ds.updateDayNutrientGoals(day, ironGoal: 12.5, replaceAll: true);
+      final result = await ds.getTrackedDay(day);
+      expect(result!.ironGoal, 12.5);
+      expect(result.sodiumGoal, isNull);
+      expect(result.fibreGoal, isNull);
+    });
+
     test('updateDayNutrientGoals leaves omitted fields untouched', () async {
       await ds.saveTrackedDay(seed());
       // First pass sets every column.

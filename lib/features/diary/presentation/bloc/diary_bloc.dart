@@ -17,10 +17,12 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
   final GetConfigUsecase _getConfigUsecase;
 
   DateTime currentDay = DateTime.now();
+  int _loadGeneration = 0;
 
   DiaryBloc(this._getDayTrackedUsecase, this._getConfigUsecase)
     : super(DiaryInitial()) {
     on<LoadDiaryYearEvent>((event, emit) async {
+      final generation = ++_loadGeneration;
       emit(DiaryLoadingState());
 
       final config = await _getConfigUsecase.getConfig();
@@ -31,16 +33,18 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
       // #139: pin currentDay to the user's logical "today" so the
       // diary calendar's today-marker shifts with the configured boundary.
       // Follow-up: total minutes lets a 04:30 boundary land precisely.
-      currentDay = DayBoundaryCalc.currentLogicalDayMinutes(
+      final today = DayBoundaryCalc.currentLogicalDayMinutes(
         config.dayStartOffsetTotalMinutes,
       );
       // #292: Extended to match calendar range (5 years back)
       const yearDuration = Duration(days: 365 * 5);
 
       final trackedDays = await _getDayTrackedUsecase.getTrackedDaysByRange(
-        currentDay.subtract(yearDuration),
-        currentDay.add(yearDuration),
+        today.subtract(yearDuration),
+        today.add(yearDuration),
       );
+      if (generation != _loadGeneration) return;
+      currentDay = today;
 
       final trackedDaysMap = {
         for (var trackedDay in trackedDays)

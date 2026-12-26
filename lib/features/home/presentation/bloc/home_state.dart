@@ -106,6 +106,7 @@ class HomeLoadedState extends HomeState {
   /// The logical day Today shows, and the actual logical today.
   final DateTime selectedDay;
   final DateTime today;
+  final int dayStartOffsetMinutes;
 
   /// The shown day, its neighbours (so a swipe reveals them already filled)
   /// and today (for the launcher widget).
@@ -141,6 +142,7 @@ class HomeLoadedState extends HomeState {
   const HomeLoadedState({
     required this.selectedDay,
     required this.today,
+    this.dayStartOffsetMinutes = 0,
     required this.days,
     required this.showDisclaimerDialog,
     required this.weightCorridorLowerKg,
@@ -171,6 +173,7 @@ class HomeLoadedState extends HomeState {
   HomeLoadedState showing(DateTime newDay) => HomeLoadedState(
     selectedDay: newDay,
     today: today,
+    dayStartOffsetMinutes: dayStartOffsetMinutes,
     days: days,
     showDisclaimerDialog: showDisclaimerDialog,
     weightCorridorLowerKg: weightCorridorLowerKg,
@@ -196,6 +199,7 @@ class HomeLoadedState extends HomeState {
   List<Object?> get props => [
     selectedDay,
     today,
+    dayStartOffsetMinutes,
     days,
     showDisclaimerDialog,
     usesImperialUnits,

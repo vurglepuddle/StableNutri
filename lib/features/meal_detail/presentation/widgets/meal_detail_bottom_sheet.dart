@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
@@ -47,6 +46,7 @@ class MealDetailBottomSheet extends StatefulWidget {
 }
 
 class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
+  bool _adding = false;
   static final _buttonShape = FilledButton.styleFrom(
     padding: const EdgeInsets.symmetric(vertical: Dimens.spacing16),
     shape: const RoundedRectangleBorder(borderRadius: Dimens.borderRadiusM),
@@ -148,7 +148,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                       child: SizedBox(
                         width: double.infinity, // Make button full width
                         child: FilledButton.icon(
-                          onPressed: !productMissingRequiredInfo
+                          onPressed: !productMissingRequiredInfo && !_adding
                               ? () {
                                   onAddButtonPressed(context);
                                 }
@@ -188,6 +188,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   Future<void> onAddButtonPressed(BuildContext context) async {
+    if (_adding) return;
     // Validate quantity (#209, #210)
     final quantityText = widget.quantityTextController.text.replaceAll(
       ',',
@@ -195,7 +196,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     );
     final quantity = double.tryParse(quantityText);
 
-    if (quantity == null || quantity <= 0) {
+    if (quantity == null || !quantity.isFinite || quantity <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -218,23 +219,43 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       return;
     }
 
-    // Check for duplicate additions (#212)
-    final isDuplicate = await _checkForDuplicate(context);
-    if (!context.mounted) return;
-    if (isDuplicate) {
-      final shouldAdd = await _showDuplicateDialog(context);
+    // Pin the day, slot and serving while a warning is open. A second tap
+    // during either the check or the write must not start another addition.
+    setState(() => _adding = true);
+    final bloc = widget.mealDetailBloc;
+    final entry = DayBoundaryCalc.entryTimeForAdd(widget.day);
+    final type = widget.intakeTypeEntity;
+    final product = widget.product;
+    final selection = bloc.state;
+    try {
+      final duplicate = await bloc.mealDay.contains(entry, type, product);
       if (!context.mounted) return;
-      if (shouldAdd != true) return;
-    }
+      if (duplicate) {
+        final confirmed = await _showDuplicateDialog(context);
+        if (!context.mounted) return;
+        if (confirmed != true) {
+          setState(() => _adding = false);
+          return;
+        }
+      }
 
-    widget.mealDetailBloc.addIntake(
-      context,
-      widget.mealDetailBloc.state.selectedUnit,
-      widget.mealDetailBloc.state.totalQuantityConverted,
-      widget.intakeTypeEntity,
-      widget.product,
-      widget.day,
-    );
+      await bloc.addIntake(
+        context,
+        selection.selectedUnit,
+        selection.totalQuantityConverted,
+        type,
+        product,
+        entry,
+      );
+    } catch (error, stack) {
+      bloc.log.warning('Could not add food', error, stack);
+      if (!context.mounted) return;
+      setState(() => _adding = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(S.of(context).errorMealSave)));
+      return;
+    }
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
@@ -244,44 +265,13 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     locator<CalendarDayBloc>().add(const RefreshCalendarDayEvent());
 
     // Show snackbar and return to dashboard
+    if (!context.mounted) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(S.of(context).infoAddedIntakeLabel)));
     Navigator.of(
       context,
     ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
-  }
-
-  // #212: Check if this meal was already added today for the same meal type
-  Future<bool> _checkForDuplicate(BuildContext context) async {
-    final getIntakeUsecase = locator<GetIntakeUsecase>();
-    final List<IntakeEntity> todayIntakes;
-
-    switch (widget.intakeTypeEntity) {
-      case IntakeTypeEntity.breakfast:
-        todayIntakes = await getIntakeUsecase.getBreakfastIntakeByDay(
-          widget.day,
-        );
-        break;
-      case IntakeTypeEntity.lunch:
-        todayIntakes = await getIntakeUsecase.getLunchIntakeByDay(widget.day);
-        break;
-      case IntakeTypeEntity.dinner:
-        todayIntakes = await getIntakeUsecase.getDinnerIntakeByDay(widget.day);
-        break;
-      case IntakeTypeEntity.snack:
-        todayIntakes = await getIntakeUsecase.getSnackIntakeByDay(widget.day);
-        break;
-    }
-
-    // Check if meal with same code or name already exists
-    return todayIntakes.any(
-      (intake) =>
-          (widget.product.code != null &&
-              intake.meal.code == widget.product.code) ||
-          (widget.product.name != null &&
-              intake.meal.name == widget.product.name),
-    );
   }
 
   // #212: Show confirmation dialog for duplicate meals

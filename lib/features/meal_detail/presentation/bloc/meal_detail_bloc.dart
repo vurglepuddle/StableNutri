@@ -13,12 +13,12 @@ import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_quantity_units.dart';
+import 'package:opennutritracker/features/meal_detail/domain/get_meal_day_usecase.dart';
 
 part 'meal_detail_event.dart';
 
@@ -30,7 +30,8 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   final AddTrackedDayUsecase _addTrackedDayUsecase;
   final GetKcalGoalUsecase _getKcalGoalUsecase;
   final GetMacroGoalUsecase _getMacroGoalUsecase;
-  final GetTrackedDayUsecase _getTrackedDayUsecase;
+  final GetMealDayUsecase mealDay;
+  int _totalsRequest = 0;
   final ProductsRepository _productsRepository;
   final RemoteSearchCacheDataSource _remoteSearchCacheDataSource;
   final CustomMealDataSource? _customMealDataSource;
@@ -40,7 +41,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     this._addTrackedDayUsecase,
     this._getKcalGoalUsecase,
     this._getMacroGoalUsecase,
-    this._getTrackedDayUsecase,
+    this.mealDay,
     this._productsRepository,
     this._remoteSearchCacheDataSource, {
     CustomMealDataSource? customMealDataSource,
@@ -91,6 +92,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
         } else if (selectedUnit == UnitDropdownItem.flOz.toString()) {
           convertedQuantity = UnitCalc.flOzToMl(quantity);
         }
+        convertedQuantity = event.exactAmount ?? convertedQuantity;
 
         emit(
           state.copyWith(
@@ -109,19 +111,20 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     });
 
     on<LoadDailyTotalsEvent>((event, emit) async {
+      final request = ++_totalsRequest;
+      // Never leave the previous day's figures on screen during a reload.
+      if (state.dayKcalGoal != 0) emit(state.copyWith(dayKcalGoal: 0));
       try {
-        final tracked = await _getTrackedDayUsecase.getTrackedDay(event.day);
-        if (tracked != null) {
-          emit(
-            state.copyWith(
-              dayKcalConsumed: tracked.caloriesTracked,
-              dayKcalGoal: tracked.calorieGoal,
-            ),
-          );
-        } else {
-          final goal = await _getKcalGoalUsecase.getKcalGoal();
-          emit(state.copyWith(dayKcalConsumed: 0, dayKcalGoal: goal));
-        }
+        final consumed = await mealDay.consumed(
+          event.day,
+          excludingId: event.editingId,
+        );
+        final goal = await _getKcalGoalUsecase.getKcalGoalForEntry(
+          event.day,
+          useRangeUpper: true,
+        );
+        if (request != _totalsRequest) return;
+        emit(state.copyWith(dayKcalConsumed: consumed, dayKcalGoal: goal));
       } catch (e) {
         log.severe('Error loading daily totals: $e');
       }
@@ -208,7 +211,14 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     // data in the intake is fine; nutrition values rarely change, and
     // the cache update means the next search shows the freshest data.
     await _addIntakeUseCase.addIntake(intakeEntity);
-    _updateTrackedDay(intakeEntity, day);
+    if (_customMealDataSource?.profileGeneration != profileGeneration) return;
+    try {
+      await _updateTrackedDay(intakeEntity, day);
+    } catch (e, st) {
+      // The intake itself is committed. Do not invite a duplicate retry
+      // because a secondary calendar total could not be refreshed.
+      log.warning('Could not update tracked day for saved food', e, st);
+    }
     try {
       if (_customMealDataSource?.profileGeneration == profileGeneration) {
         await _customMealDataSource?.saveRemoteMealForOffline(meal);
@@ -251,7 +261,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   ) async {
     final hasTrackedDay = await _addTrackedDayUsecase.hasTrackedDay(day);
     if (!hasTrackedDay) {
-      final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal();
+      final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoalForEntry(day);
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,
       );
@@ -271,8 +281,11 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       );
     }
 
-    _addTrackedDayUsecase.addDayCaloriesTracked(day, intakeEntity.totalKcal);
-    _addTrackedDayUsecase.addDayMacrosTracked(
+    await _addTrackedDayUsecase.addDayCaloriesTracked(
+      day,
+      intakeEntity.totalKcal,
+    );
+    await _addTrackedDayUsecase.addDayMacrosTracked(
       day,
       carbsTracked: intakeEntity.totalCarbsGram,
       fatTracked: intakeEntity.totalFatsGram,

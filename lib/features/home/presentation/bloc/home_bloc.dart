@@ -70,7 +70,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
   /// What new food and activity are logged against: the clock time on today,
   /// as before, and the shown day's label on any other day.
-  DateTime get dayForNewEntries => _selectedDay ?? DateTime.now();
+  DateTime get dayForNewEntries => _selectedDay ?? DayBoundaryCalc.clock();
 
   HomeBloc(
     this._getConfigUsecase,
@@ -115,6 +115,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final today = DayBoundaryCalc.currentLogicalDayMinutes(
         config.dayStartOffsetTotalMinutes,
       );
+      if (generation != _loadGeneration) return;
       currentDay = today;
       // A shown day that has become today follows today from now on.
       if (_selectedDay == today) _selectedDay = null;
@@ -140,6 +141,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         HomeLoadedState(
           selectedDay: selected,
           today: today,
+          dayStartOffsetMinutes: config.dayStartOffsetTotalMinutes,
           days: days,
           showDisclaimerDialog: !config.hasAcceptedDisclaimer,
           weightCorridorLowerKg: config.weightCorridorLowerKg ?? user.weightKG,

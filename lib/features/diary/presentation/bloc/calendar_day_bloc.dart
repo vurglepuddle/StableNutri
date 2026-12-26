@@ -42,6 +42,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   final DailyStepsRepository? dailyStepsRepository;
 
   DateTime? _currentDay;
+  int _loadGeneration = 0;
 
   CalendarDayBloc(
     this._getUserActivityUsecase,
@@ -59,8 +60,8 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   }) : super(CalendarDayInitial()) {
     on<LoadCalendarDayEvent>((event, emit) async {
       emit(CalendarDayLoading());
-      _currentDay = event.day;
-      await _loadCalendarDay(event.day, emit);
+      _currentDay = DateTime(event.day.year, event.day.month, event.day.day);
+      await _loadCalendarDay(_currentDay!, emit);
     });
 
     on<RefreshCalendarDayEvent>((event, emit) async {
@@ -75,6 +76,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     DateTime day,
     Emitter<CalendarDayState> emit,
   ) async {
+    final generation = ++_loadGeneration;
     // #139: when the user has a configured day-start offset, the
     // intake/activity queries need to know about it so entries logged
     // before the boundary roll into the previous day's column. The
@@ -118,29 +120,23 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
       dayStartOffsetTotalMinutes:
           dayStartOffsetHours * 60 + dayStartOffsetMinutes,
     );
-    final configData = await _getConfigUsecase.getConfig();
+    if (generation != _loadGeneration) return;
 
     // #150: only surface per-meal targets when this calendar day has a
     // tracked daily kcal goal — otherwise the share has nothing to divide
     // and "0 / 0 kcal" reads as broken rather than helpful.
     final dailyKcalGoal = trackedDayEntity?.calorieGoal ?? 0;
     final breakfastKcalTarget = dailyKcalGoal > 0
-        ? configData.targetKcalForMeal(
-            ConfigEntity.mealKeyBreakfast,
-            dailyKcalGoal,
-          )
+        ? config.targetKcalForMeal(ConfigEntity.mealKeyBreakfast, dailyKcalGoal)
         : 0.0;
     final lunchKcalTarget = dailyKcalGoal > 0
-        ? configData.targetKcalForMeal(ConfigEntity.mealKeyLunch, dailyKcalGoal)
+        ? config.targetKcalForMeal(ConfigEntity.mealKeyLunch, dailyKcalGoal)
         : 0.0;
     final dinnerKcalTarget = dailyKcalGoal > 0
-        ? configData.targetKcalForMeal(
-            ConfigEntity.mealKeyDinner,
-            dailyKcalGoal,
-          )
+        ? config.targetKcalForMeal(ConfigEntity.mealKeyDinner, dailyKcalGoal)
         : 0.0;
     final snackKcalTarget = dailyKcalGoal > 0
-        ? configData.targetKcalForMeal(ConfigEntity.mealKeySnack, dailyKcalGoal)
+        ? config.targetKcalForMeal(ConfigEntity.mealKeySnack, dailyKcalGoal)
         : 0.0;
 
     emit(
@@ -155,10 +151,10 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         lunchKcalTarget,
         dinnerKcalTarget,
         snackKcalTarget,
-        configData.mealKcalSharesPct[ConfigEntity.mealKeyBreakfast] ?? 0,
-        configData.mealKcalSharesPct[ConfigEntity.mealKeyLunch] ?? 0,
-        configData.mealKcalSharesPct[ConfigEntity.mealKeyDinner] ?? 0,
-        configData.mealKcalSharesPct[ConfigEntity.mealKeySnack] ?? 0,
+        config.mealKcalSharesPct[ConfigEntity.mealKeyBreakfast] ?? 0,
+        config.mealKcalSharesPct[ConfigEntity.mealKeyLunch] ?? 0,
+        config.mealKcalSharesPct[ConfigEntity.mealKeyDinner] ?? 0,
+        config.mealKcalSharesPct[ConfigEntity.mealKeySnack] ?? 0,
         diarySortPreferences: config.diarySortPreferences,
         waterEntries: waterEntries,
         dailySteps: dailyStepsRepository?.forDay(day),

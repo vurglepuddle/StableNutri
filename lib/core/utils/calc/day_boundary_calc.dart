@@ -23,6 +23,22 @@ class DayBoundaryCalc {
   /// package:flutter/foundation.dart into an otherwise pure-Dart calculator.
   static DateTime Function() clock = DateTime.now;
 
+  /// In a new-entry route a clock reading means "log now". Resolve it again
+  /// when the route opens or saves, since the dashboard or search screen can
+  /// stay mounted overnight. An explicit calendar choice is a fixed label.
+  /// Do not apply this to an existing entry being edited or moved.
+  static DateTime entryTimeForAdd(DateTime dayOrMoment) =>
+      isDayLabel(dayOrMoment) ? dayOrMoment : clock();
+
+  /// A one-shot wake-up for a mounted screen. Use the next calendar date to
+  /// keep the configured local clock time across daylight saving changes.
+  static Duration untilNextDay(int offsetMinutes) {
+    final now = clock();
+    final day = logicalDayOfMinutes(now, offsetMinutes);
+    final next = DateTime(day.year, day.month, day.day + 1, 0, offsetMinutes);
+    return next.difference(now);
+  }
+
   /// Returns the wall-clock midnight of the logical day that [moment]
   /// belongs to, given a configured [offsetHours] in the range 0–23.
   ///
@@ -109,8 +125,8 @@ class DayBoundaryCalc {
   ) {
     // Some stored entries are themselves labels rather than clock readings,
     // and must be compared as-is: rolling them back would file them a day
-    // early. See [_isDayLabel] for who writes them.
-    final momentDay = _isDayLabel(moment)
+    // early. See [isDayLabel] for who writes them.
+    final momentDay = isDayLabel(moment)
         ? moment
         : logicalDayOfMinutes(moment, offsetTotalMinutes);
     return momentDay.year == dayLabel.year &&
@@ -164,13 +180,17 @@ class DayBoundaryCalc {
   /// names its own day; a clock reading is shifted by the boundary, the same
   /// rule the day filters apply through [isMomentInLogicalDayMinutes].
   static DateTime logicalDayOfEntry(DateTime moment, int? offsetTotalMinutes) =>
-      _isDayLabel(moment)
+      isDayLabel(moment)
       ? DateTime(moment.year, moment.month, moment.day)
       : logicalDayOfMinutes(moment, offsetTotalMinutes);
 
   static DateTime _logicalDayOfTotalMinutes(DateTime moment, int totalMinutes) {
-    final shifted = moment.subtract(Duration(minutes: totalMinutes));
-    return DateTime(shifted.year, shifted.month, shifted.day);
+    final beforeStart = moment.hour * 60 + moment.minute < totalMinutes;
+    return DateTime(
+      moment.year,
+      moment.month,
+      moment.day - (beforeStart ? 1 : 0),
+    );
   }
 
   /// A bare midnight is how this app spells "the calendar day named y-m-d"
@@ -190,7 +210,7 @@ class DayBoundaryCalc {
   /// 00:00:00.000000 local stays on its wall-clock day instead of rolling
   /// back; `DateTime.now()` carries microseconds, so that is a rounding error
   /// against mis-filing every import.
-  static bool _isDayLabel(DateTime value) =>
+  static bool isDayLabel(DateTime value) =>
       value.hour == 0 &&
       value.minute == 0 &&
       value.second == 0 &&

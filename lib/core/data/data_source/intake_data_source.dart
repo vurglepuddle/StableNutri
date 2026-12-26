@@ -77,8 +77,9 @@ class IntakeDataSource {
     return _intakeBox.values.toList();
   }
 
+  /// Pass null to read all meal slots in one scan of the diary.
   Future<List<IntakeDBO>> getAllIntakesByDate(
-    IntakeTypeDBO intakeType,
+    IntakeTypeDBO? intakeType,
     DateTime dateTime, {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
@@ -105,7 +106,11 @@ class IntakeDataSource {
       ),
     );
     return _intakeBox.values
-        .where((intake) => intake.type == intakeType && inDay(intake.dateTime))
+        .where(
+          (intake) =>
+              (intakeType == null || intake.type == intakeType) &&
+              inDay(intake.dateTime),
+        )
         .toList();
   }
 

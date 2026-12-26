@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
@@ -8,6 +10,7 @@ import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
@@ -48,6 +51,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   late HomeBloc _homeBloc;
   PageController? _pages;
+  Timer? _dayTimer;
   late DateTime _anchor;
   bool _disclaimerShown = false;
   bool _isIntakeDragging = false;
@@ -63,6 +67,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _dayTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _pages?.dispose();
     super.dispose();
@@ -133,6 +138,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _showDay(DateTime day) => _homeBloc.add(SelectDayEvent(day));
 
   Widget _getLoadedContent(BuildContext context, HomeLoadedState state) {
+    // A foreground session may cross midnight (or the custom boundary)
+    // without an app resume. Refresh once at that boundary, never poll.
+    _dayTimer?.cancel();
+    _dayTimer = Timer(
+      DayBoundaryCalc.untilNextDay(state.dayStartOffsetMinutes),
+      _refreshPageOnDayChange,
+    );
     if (state.showDisclaimerDialog && !_disclaimerShown) {
       _disclaimerShown = true;
       _showDisclaimerDialog(context);
@@ -274,7 +286,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     final isToday = pageDay == state.today;
     // Today keeps clock times on new entries; another day gets its label.
-    final entryDay = isToday ? DateTime.now() : pageDay;
+    final entryDay = isToday ? DayBoundaryCalc.clock() : pageDay;
     final copyIntake = isToday
         ? null
         : (IntakeEntity intake, TrackedDayEntity? _, AddMealType? type) =>

@@ -259,7 +259,7 @@ class _ImportMealScannerScreenState extends State<ImportMealScannerScreen>
         await customMealDataSource.saveCustomMeal(MealDBO.fromMealEntity(meal));
       }
       if (!mounted) return;
-      _mealDetailBloc.addIntake(
+      await _mealDetailBloc.addIntake(
         context,
         item.unit,
         item.amount.toString(),
@@ -273,9 +273,12 @@ class _ImportMealScannerScreenState extends State<ImportMealScannerScreen>
     // from the Recipes tab) and create an intake from the recipe-as-meal.
     for (final recipeItem in payload.recipes) {
       final recipe = recipeItem.recipe.toRecipeEntity();
-      final saved = await saveRecipeUseCase.save(recipe);
+      final saved = await saveRecipeUseCase.save(
+        recipe,
+        totalWeightOverridden: recipeItem.recipe.totalWeightOverridden,
+      );
       if (!mounted) return;
-      _mealDetailBloc.addIntake(
+      await _mealDetailBloc.addIntake(
         context,
         recipeItem.unit,
         recipeItem.amount.toString(),
@@ -306,8 +309,9 @@ class _ImportMealScannerScreenState extends State<ImportMealScannerScreen>
 
     var skipped = 0;
     for (final r in offResults) {
+      if (!mounted) return;
       if (r != null) {
-        _mealDetailBloc.addIntake(
+        await _mealDetailBloc.addIntake(
           context,
           r.ref.unit,
           r.ref.amount.toString(),

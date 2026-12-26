@@ -5,14 +5,12 @@ import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
-import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
-import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
+import 'package:opennutritracker/features/meal_detail/domain/get_meal_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_library_item_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -41,16 +39,16 @@ class _Cache extends Fake implements RemoteSearchCacheDataSource {}
 
 class _Goal extends Fake implements GetKcalGoalUsecase {
   @override
-  Future<double> getKcalGoal({
-    UserEntity? userEntity,
-    double? totalKcalActivitiesParam,
-    double? kcalUserAdjustment,
+  Future<double> getKcalGoalForEntry(
+    DateTime entry, {
+    bool useRangeUpper = false,
   }) async => 2000;
 }
 
-class _Day extends Fake implements GetTrackedDayUsecase {
+class _Day extends Fake implements GetMealDayUsecase {
   @override
-  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
+  Future<double> consumed(DateTime entry, {String? excludingId}) async =>
+      excludingId == _logged.id ? 300 : 480;
 }
 
 class _Config extends Fake implements ConfigEntity {
@@ -226,6 +224,10 @@ void main() {
     expect(quantity(tester).controller!.text, '1.5');
     expect(bloc.state.selectedUnit, 'serving');
     expect(bloc.state.totalKcal, 180);
+    expect(
+      find.text(l10nEn.mealDetailDayTotalLabel('480', '2000 kcal')),
+      findsOneWidget,
+    );
     expect(find.text(l10nEn.addLabel), findsNothing);
     expect(find.byTooltip(l10nEn.loggedFoodRemove), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -260,6 +262,10 @@ void main() {
       '2',
     );
     await tester.pumpAndSettle();
+    expect(
+      find.text(l10nEn.mealDetailDayTotalLabel('540', '2000 kcal')),
+      findsOneWidget,
+    );
     await tester.tap(find.text(l10nEn.buttonSaveLabel));
     await tester.pumpAndSettle();
 

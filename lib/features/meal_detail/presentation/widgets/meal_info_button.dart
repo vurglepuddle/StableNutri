@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
+import 'package:opennutritracker/core/utils/open_external_link.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class MealInfoButton extends StatelessWidget {
   final String? url;
@@ -25,9 +25,16 @@ class MealInfoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final uri = Uri.tryParse(_getInfoUrl().trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return const SizedBox.shrink();
+    }
     final accent = Theme.of(context).colorScheme.primary;
     return TextButton.icon(
-      onPressed: () => _launchUrl(_getInfoUrl()),
+      onPressed: () => openExternalLink(context, uri),
       icon: Icon(Icons.open_in_new_rounded, size: 20, color: accent),
       label: Text(
         _getInfoLabelText(context),
@@ -92,12 +99,5 @@ class MealInfoButton extends StatelessWidget {
         break;
     }
     return infoLabel;
-  }
-
-  Future<void> _launchUrl(String siteUrl) async {
-    if (!await launchUrl(
-      Uri.parse(siteUrl),
-      mode: LaunchMode.externalApplication,
-    )) {}
   }
 }

@@ -17,6 +17,28 @@ class GetKcalGoalUsecase {
     this._userActivityRepository,
   );
 
+  /// Goal for the day an entry belongs to, including only that day's
+  /// activity. The food preview uses the same upper bound as Today.
+  Future<double> getKcalGoalForEntry(
+    DateTime entry, {
+    bool useRangeUpper = false,
+  }) async {
+    final config = await _configRepository.getConfig();
+    final day = DayBoundaryCalc.logicalDayOfEntry(
+      entry,
+      config.dayStartOffsetTotalMinutes,
+    );
+    final activities = await _userActivityRepository.getAllUserActivityByDate(
+      day,
+      dayStartOffsetHours: config.dayStartOffsetHours,
+      dayStartOffsetMinutes: config.dayStartOffsetMinutes,
+    );
+    final burned = activities.map((activity) => activity.burnedKcal).sum;
+    final upper = config.dailyIntakeUpperKcal;
+    if (useRangeUpper && upper != null) return upper + burned;
+    return getKcalGoal(totalKcalActivitiesParam: burned);
+  }
+
   Future<double> getKcalGoal({
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,

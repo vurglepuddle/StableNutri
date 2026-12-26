@@ -55,7 +55,6 @@ class MealDetailNutrimentsTable extends StatelessWidget {
 
     final n = product.nutriments;
     final hasMicroData = n.hasMicronutrientData;
-    final showSection = showMicronutrients || hasMicroData;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,7 +129,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
             ],
           ),
         ),
-        if (showSection) ...[
+        if (showMicronutrients) ...[
           const SizedBox(height: Dimens.spacing8),
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),

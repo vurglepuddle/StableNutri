@@ -1,6 +1,8 @@
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
@@ -11,6 +13,24 @@ class TrackedDayDataSource {
   TrackedDayDataSource(this._db);
 
   Box<TrackedDayDBO> get _trackedDayBox => _db.trackedDayBox;
+
+  /// The same entry may arrive as a clock time on add and a calendar
+  /// label on edit/delete. Both must address the row the diary lists it on.
+  DateTime _label(DateTime day) => DayBoundaryCalc.isDayLabel(day)
+      ? day
+      : DayBoundaryCalc.logicalDayOfEntry(
+          day,
+          ConfigDataSource(_db).dayStartOffsetTotalMinutes,
+        );
+
+  /// A second writer may have created and credited this row while the first
+  /// was calculating its goals. Do not await between checking and inserting.
+  Future<void> saveTrackedDayIfAbsent(TrackedDayDBO row) async {
+    row.day = _label(row.day);
+    final key = row.day.toParsedDay();
+    final box = _trackedDayBox;
+    if (!box.containsKey(key)) await box.put(key, row);
+  }
 
   Future<void> saveTrackedDay(TrackedDayDBO trackedDayDBO) async {
     log.fine('Updating tracked day in db');
@@ -30,7 +50,7 @@ class TrackedDayDataSource {
   }
 
   Future<TrackedDayDBO?> getTrackedDay(DateTime day) async {
-    return _trackedDayBox.get(day.toParsedDay());
+    return _trackedDayBox.get(_label(day).toParsedDay());
   }
 
   Future<List<TrackedDayDBO>> getTrackedDaysInRange(
@@ -47,7 +67,7 @@ class TrackedDayDataSource {
   }
 
   Future<bool> hasTrackedDay(DateTime day) async =>
-      _trackedDayBox.get(day.toParsedDay()) != null;
+      _trackedDayBox.containsKey(_label(day).toParsedDay());
 
   Future<void> updateDayCalorieGoal(DateTime day, double calorieGoal) async {
     log.fine('Updating tracked day total calories');
@@ -222,7 +242,7 @@ class TrackedDayDataSource {
 
   // #173 (+follow-up): update the user-configured per-nutrient goal
   // columns for the given day. Each value is optional — pass null to
-  // leave that column untouched. The receiving columns themselves
+  // leave that column untouched, unless replacing all goals. The columns
   // remain nullable on disk, with null meaning "no override, use the
   // default reference". Units follow the convention documented on
   // TrackedDayDBO: g for fibre/satFat/sugars; mg for sodium, calcium,
@@ -239,38 +259,39 @@ class TrackedDayDataSource {
     double? vitaminDGoal,
     double? vitaminB12Goal,
     double? magnesiumGoal,
+    bool replaceAll = false,
   }) async {
     log.fine('Updating tracked day nutrient goals');
     final updateDay = await getTrackedDay(day);
     if (updateDay != null) {
-      if (fibreGoal != null) {
+      if (replaceAll || fibreGoal != null) {
         updateDay.fibreGoal = fibreGoal;
       }
-      if (satFatGoal != null) {
+      if (replaceAll || satFatGoal != null) {
         updateDay.satFatGoal = satFatGoal;
       }
-      if (sugarsGoal != null) {
+      if (replaceAll || sugarsGoal != null) {
         updateDay.sugarsGoal = sugarsGoal;
       }
-      if (sodiumGoal != null) {
+      if (replaceAll || sodiumGoal != null) {
         updateDay.sodiumGoal = sodiumGoal;
       }
-      if (calciumGoal != null) {
+      if (replaceAll || calciumGoal != null) {
         updateDay.calciumGoal = calciumGoal;
       }
-      if (ironGoal != null) {
+      if (replaceAll || ironGoal != null) {
         updateDay.ironGoal = ironGoal;
       }
-      if (potassiumGoal != null) {
+      if (replaceAll || potassiumGoal != null) {
         updateDay.potassiumGoal = potassiumGoal;
       }
-      if (vitaminDGoal != null) {
+      if (replaceAll || vitaminDGoal != null) {
         updateDay.vitaminDGoal = vitaminDGoal;
       }
-      if (vitaminB12Goal != null) {
+      if (replaceAll || vitaminB12Goal != null) {
         updateDay.vitaminB12Goal = vitaminB12Goal;
       }
-      if (magnesiumGoal != null) {
+      if (replaceAll || magnesiumGoal != null) {
         updateDay.magnesiumGoal = magnesiumGoal;
       }
       await updateDay.save();

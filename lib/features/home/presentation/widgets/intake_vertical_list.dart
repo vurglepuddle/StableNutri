@@ -17,13 +17,10 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
-import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/features/recipes/domain/recipe_from_intakes.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
@@ -91,12 +88,10 @@ class IntakeVerticalList extends StatefulWidget {
 }
 
 class _IntakeVerticalListState extends State<IntakeVerticalList> {
-  late MealDetailBloc _mealDetailBloc;
   late HomeBloc _homeBloc;
 
   @override
   void initState() {
-    _mealDetailBloc = locator<MealDetailBloc>();
     _homeBloc = locator<HomeBloc>();
     super.initState();
   }
@@ -462,22 +457,22 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     );
   }
 
-  void _onItemDropped(IntakeEntity entity) {
-    _mealDetailBloc.addIntake(
-      context,
-      entity.unit,
-      entity.amount.toString(),
-      widget.addMealType.getIntakeType(),
-      entity.meal,
-      entity.dateTime,
+  Future<void> _onItemDropped(IntakeEntity entity) async {
+    final type = widget.addMealType.getIntakeType();
+    if (type == entity.type) return;
+    // Moving between slots is a single edit. Keep its id and timestamp,
+    // with no second intake for a concurrent day refresh to count.
+    await _homeBloc.replaceIntakeItem(
+      entity,
+      IntakeEntity(
+        id: entity.id,
+        unit: entity.unit,
+        amount: entity.amount,
+        type: type,
+        meal: entity.meal,
+        dateTime: entity.dateTime,
+      ),
     );
-    _homeBloc.deleteIntakeItem(entity);
-
-    // Refresh Home Page
-    locator<HomeBloc>().add(const LoadItemsEvent());
-
-    // Refresh Diary Page
-    locator<DiaryBloc>().add(const LoadDiaryYearEvent());
-    locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
+    _homeBloc.add(const LoadItemsEvent());
   }
 }

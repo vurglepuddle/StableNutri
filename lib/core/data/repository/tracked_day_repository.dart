@@ -62,7 +62,7 @@ class TrackedDayRepository {
     double totalFatGoal,
     double totalProteinGoal,
   ) async {
-    await _trackedDayDataSource.saveTrackedDay(
+    await _trackedDayDataSource.saveTrackedDayIfAbsent(
       TrackedDayDBO(
         day: day,
         calorieGoal: totalKcalGoal,
@@ -182,6 +182,7 @@ class TrackedDayRepository {
     double? vitaminDGoal,
     double? vitaminB12Goal,
     double? magnesiumGoal,
+    bool replaceAll = false,
   }) async {
     await _trackedDayDataSource.updateDayNutrientGoals(
       day,
@@ -195,6 +196,7 @@ class TrackedDayRepository {
       vitaminDGoal: vitaminDGoal,
       vitaminB12Goal: vitaminB12Goal,
       magnesiumGoal: magnesiumGoal,
+      replaceAll: replaceAll,
     );
   }
 

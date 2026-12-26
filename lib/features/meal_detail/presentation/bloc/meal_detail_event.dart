@@ -11,6 +11,7 @@ class UpdateKcalEvent extends MealDetailEvent {
   final double? totalProtein;
   final String? totalQuantity;
   final String? selectedUnit;
+  final double? exactAmount;
 
   const UpdateKcalEvent({
     required this.meal,
@@ -19,6 +20,7 @@ class UpdateKcalEvent extends MealDetailEvent {
     this.totalProtein,
     this.totalQuantity,
     this.selectedUnit,
+    this.exactAmount,
   });
 
   @override
@@ -29,16 +31,18 @@ class UpdateKcalEvent extends MealDetailEvent {
     totalProtein,
     totalQuantity,
     selectedUnit,
+    exactAmount,
   ];
 }
 
 class LoadDailyTotalsEvent extends MealDetailEvent {
   final DateTime day;
+  final String? editingId;
 
-  const LoadDailyTotalsEvent(this.day);
+  const LoadDailyTotalsEvent(this.day, {this.editingId});
 
   @override
-  List<Object?> get props => [day];
+  List<Object?> get props => [day, editingId];
 }
 
 /// Keep a selected remote food in the local Library and fetch the full OFF

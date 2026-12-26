@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -44,6 +45,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
   late double totalQuantity;
   late double totalKcal;
+  bool _adding = false;
 
   @override
   void initState() {
@@ -263,11 +265,12 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     );
   }
 
-  void onAddButtonPressed(
+  Future<void> onAddButtonPressed(
     BuildContext context, {
     String? templateName,
     bool saveAsTemplate = false,
-  }) {
+  }) async {
+    if (_adding) return;
     // The bloc treats `persistActivity`'s first argument as a kcal value
     // for Custom activities (and as minutes for compendium activities),
     // so when the user typed in kJ we hand over the converted figure
@@ -285,12 +288,19 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         );
       }
     }
-    _activityDetailBloc.persistActivity(
-      quantityForBloc,
-      totalKcal,
-      activityEntity,
-      _day,
-    );
+    _adding = true;
+    try {
+      await _activityDetailBloc.persistActivity(
+        quantityForBloc,
+        totalKcal,
+        activityEntity,
+        DayBoundaryCalc.entryTimeForAdd(_day),
+      );
+    } catch (error, stack) {
+      _adding = false;
+      log.warning('Could not save activity', error, stack);
+      return;
+    }
 
     // #70 follow-up: optionally remember the Custom activity as a
     // template the user can recall next time. The checkbox is off by
@@ -316,6 +326,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
 
     // Show snackbar and return to dashboard
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(S.of(context).infoAddedActivityLabel)),
     );

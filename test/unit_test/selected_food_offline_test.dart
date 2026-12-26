@@ -10,7 +10,7 @@ import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
+import 'package:opennutritracker/features/meal_detail/domain/get_meal_day_usecase.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -28,7 +28,7 @@ class _Goal extends Fake implements GetKcalGoalUsecase {}
 
 class _Macros extends Fake implements GetMacroGoalUsecase {}
 
-class _Day extends Fake implements GetTrackedDayUsecase {}
+class _Day extends Fake implements GetMealDayUsecase {}
 
 class _Products extends Fake implements ProductsRepository {
   final result = Completer<MealEntity>();

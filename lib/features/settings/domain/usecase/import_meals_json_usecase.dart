@@ -129,7 +129,7 @@ class ImportMealsJsonUsecase {
   Future<void> _ensureTrackedDay(DateTime day) async {
     final hasTrackedDay = await _addTrackedDayUsecase.hasTrackedDay(day);
     if (hasTrackedDay) return;
-    final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal();
+    final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoalForEntry(day);
     final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
       totalKcalGoal,
     );

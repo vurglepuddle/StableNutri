@@ -106,6 +106,7 @@ import 'package:opennutritracker/features/fasting/domain/usecase/get_active_fast
 import 'package:opennutritracker/features/fasting/domain/usecase/start_fasting_usecase.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/domain/get_meal_day_usecase.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -306,6 +307,7 @@ Future<void> initLocator() async {
       locator(),
     ),
   );
+  locator.registerLazySingleton(() => GetMealDayUsecase(locator(), locator()));
   locator.registerFactory<MealDetailBloc>(
     () => MealDetailBloc(
       locator(),
@@ -413,7 +415,7 @@ Future<void> initLocator() async {
     () => AttachBarcodeToMealUseCase(locator()),
   );
   locator.registerLazySingleton<GetIntakeUsecase>(
-    () => GetIntakeUsecase(locator()),
+    () => GetIntakeUsecase(locator(), locator<RecipeRepository>()),
   );
   locator.registerLazySingleton<AddIntakeUsecase>(
     () => AddIntakeUsecase(locator()),

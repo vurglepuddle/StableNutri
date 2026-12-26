@@ -242,7 +242,7 @@ class _ImportActivityScannerScreenState
         activity,
         item.duration,
       );
-      _activityDetailBloc.persistActivity(
+      await _activityDetailBloc.persistActivity(
         item.duration.toString(),
         burnedKcal,
         activity,

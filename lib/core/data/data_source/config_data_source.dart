@@ -2,6 +2,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 /// Reads and writes the app config, which is split across two boxes:
@@ -31,6 +32,16 @@ class ConfigDataSource {
 
   Box<ConfigDBO> get _appBox => _db.appConfigBox;
   Box<ConfigDBO> get _profileBox => _db.configBox;
+
+  /// Only the shared boundary is needed to key a tracked-day write.
+  int get dayStartOffsetTotalMinutes {
+    final config = _appBox.get(_configKey);
+    final hours = config?.dayStartOffsetHours ?? 0;
+    return DayBoundaryCalc.totalMinutesOf(
+      hours < 0 || hours > 23 ? 0 : hours,
+      config?.dayStartOffsetMinutes ?? 0,
+    );
+  }
 
   /// Builds a detached config from the shared app box with the personal
   /// fields overlaid from the active profile's box. Detached (via JSON) so
@@ -210,13 +221,6 @@ class ConfigDataSource {
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     // Copy into a fresh map so Hive sees a distinct object reference on save.
     await _update((c) => c.mealKcalSharesPct = Map<String, int>.from(shares));
-  }
-
-  Future<String?> getCustomMealFormMode() async =>
-      _readMerged().customMealFormMode;
-
-  Future<void> setCustomMealFormMode(String mode) async {
-    await _update((c) => c.customMealFormMode = mode);
   }
 
   Future<Map<String, int>?> getDiarySortPreferences() async {

@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
+import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/supported_language.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_food_dto.dart';
@@ -155,7 +154,9 @@ class MealEntity extends Equatable {
   factory MealEntity.fromMealDBO(MealDBO mealDBO) => MealEntity(
     code: mealDBO.code,
     name: mealDBO.name,
-    brands: mealDBO.brands,
+    brands: mealDBO.source == MealSourceDBO.off
+        ? withoutBrandLanguagePrefix(mealDBO.brands)
+        : mealDBO.brands,
     thumbnailImageUrl: mealDBO.thumbnailImageUrl,
     mainImageUrl: mealDBO.mainImageUrl,
     url: mealDBO.url,
@@ -193,7 +194,7 @@ class MealEntity extends Equatable {
     return MealEntity(
       code: offProduct.code,
       name: offProduct.getLocaleName(
-        SupportedLanguage.fromCode(Platform.localeName),
+        SupportedLanguage.fromCode(LocaleProvider.foodLanguage),
       ),
       brands: offProduct.brands,
       thumbnailImageUrl: offProduct.image_front_thumb_url,

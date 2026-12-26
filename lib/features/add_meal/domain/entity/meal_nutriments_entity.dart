@@ -139,45 +139,46 @@ class MealNutrimentsEntity extends Equatable {
   ) {
     if (offNutriments == null) return MealNutrimentsEntity.empty();
 
-    // 1. OFF product nutriments can either be String, int, double or null
-    // 2. Extension function asDoubleOrNull does not work on a dynamic data
-    // type, so cast to it Object?
+    // OFF normalizes these per-100 values to grams, including minerals
+    // and vitamins. Convert once at the source boundary, never on a diary
+    // read. Missing amounts must stay unknown.
+    double? number(Object? value) => value.asDoubleOrNull();
+    double? scale(Object? value, int factor) {
+      final amount = number(value);
+      return amount == null ? null : amount * factor;
+    }
+
+    double? milligrams(Object? value) => scale(value, 1000);
+    double? micrograms(Object? value) => scale(value, 1000000);
+
     return MealNutrimentsEntity(
-      energyKcal100: (offNutriments.energy_kcal_100g as Object?)
-          .asDoubleOrNull(),
-      carbohydrates100: (offNutriments.carbohydrates_100g as Object?)
-          .asDoubleOrNull(),
-      fat100: (offNutriments.fat_100g as Object?).asDoubleOrNull(),
-      proteins100: (offNutriments.proteins_100g as Object?).asDoubleOrNull(),
-      sugars100: (offNutriments.sugars_100g as Object?).asDoubleOrNull(),
-      saturatedFat100: (offNutriments.saturated_fat_100g as Object?)
-          .asDoubleOrNull(),
-      fiber100: (offNutriments.fiber_100g as Object?).asDoubleOrNull(),
+      energyKcal100: number(offNutriments.energy_kcal_100g),
+      carbohydrates100: number(offNutriments.carbohydrates_100g),
+      fat100: number(offNutriments.fat_100g),
+      proteins100: number(offNutriments.proteins_100g),
+      sugars100: number(offNutriments.sugars_100g),
+      saturatedFat100: number(offNutriments.saturated_fat_100g),
+      fiber100: number(offNutriments.fiber_100g),
       // #237: Extended lipid profile
-      monounsaturatedFat100: (offNutriments.monounsaturated_fat_100g as Object?)
-          .asDoubleOrNull(),
-      polyunsaturatedFat100: (offNutriments.polyunsaturated_fat_100g as Object?)
-          .asDoubleOrNull(),
-      transFat100: (offNutriments.trans_fat_100g as Object?).asDoubleOrNull(),
-      cholesterol100: (offNutriments.cholesterol_100g as Object?)
-          .asDoubleOrNull(),
+      monounsaturatedFat100: number(offNutriments.monounsaturated_fat_100g),
+      polyunsaturatedFat100: number(offNutriments.polyunsaturated_fat_100g),
+      transFat100: number(offNutriments.trans_fat_100g),
+      cholesterol100: milligrams(offNutriments.cholesterol_100g),
       // #237: Minerals
-      sodium100: (offNutriments.sodium_100g as Object?).asDoubleOrNull(),
-      potassium100: (offNutriments.potassium_100g as Object?).asDoubleOrNull(),
-      magnesium100: (offNutriments.magnesium_100g as Object?).asDoubleOrNull(),
-      calcium100: (offNutriments.calcium_100g as Object?).asDoubleOrNull(),
-      iron100: (offNutriments.iron_100g as Object?).asDoubleOrNull(),
-      zinc100: (offNutriments.zinc_100g as Object?).asDoubleOrNull(),
-      phosphorus100: (offNutriments.phosphorus_100g as Object?)
-          .asDoubleOrNull(),
+      sodium100: milligrams(offNutriments.sodium_100g),
+      potassium100: milligrams(offNutriments.potassium_100g),
+      magnesium100: milligrams(offNutriments.magnesium_100g),
+      calcium100: milligrams(offNutriments.calcium_100g),
+      iron100: milligrams(offNutriments.iron_100g),
+      zinc100: milligrams(offNutriments.zinc_100g),
+      phosphorus100: milligrams(offNutriments.phosphorus_100g),
       // #237: Vitamins
-      vitaminA100: (offNutriments.vitamin_a_100g as Object?).asDoubleOrNull(),
-      vitaminC100: (offNutriments.vitamin_c_100g as Object?).asDoubleOrNull(),
-      vitaminD100: (offNutriments.vitamin_d_100g as Object?).asDoubleOrNull(),
-      vitaminB6100: (offNutriments.vitamin_b6_100g as Object?).asDoubleOrNull(),
-      vitaminB12100: (offNutriments.vitamin_b12_100g as Object?)
-          .asDoubleOrNull(),
-      niacin100: (offNutriments.niacin_100g as Object?).asDoubleOrNull(),
+      vitaminA100: micrograms(offNutriments.vitamin_a_100g),
+      vitaminC100: milligrams(offNutriments.vitamin_c_100g),
+      vitaminD100: micrograms(offNutriments.vitamin_d_100g),
+      vitaminB6100: milligrams(offNutriments.vitamin_b6_100g),
+      vitaminB12100: micrograms(offNutriments.vitamin_b12_100g),
+      niacin100: milligrams(offNutriments.niacin_100g),
     );
   }
 

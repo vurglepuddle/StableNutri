@@ -45,6 +45,20 @@ class OFFConst {
   static const _offProductNameENTag = "product_name_en";
   static const _offProductNameDETag = "product_name_de";
   static const _offProductNameFRTag = "product_name_fr";
+  static const _localizedProductNames = [
+    _offProductNameTag,
+    _offProductNameENTag,
+    _offProductNameDETag,
+    _offProductNameFRTag,
+    'product_name_cs',
+    'product_name_it',
+    'product_name_pl',
+    'product_name_ru',
+    'product_name_sk',
+    'product_name_tr',
+    'product_name_uk',
+    'product_name_zh',
+  ];
   static const _offCodeTag = "code";
   static const _offBrandsTag = "brands";
 
@@ -68,10 +82,7 @@ class OFFConst {
   static const _searchReturnFields = [
     _offCodeTag,
     _offBrandsTag,
-    _offProductNameTag,
-    _offProductNameENTag,
-    _offProductNameDETag,
-    _offProductNameFRTag,
+    ..._localizedProductNames,
     _offUrlTag,
     _offImageUrlTag,
     _offImageThumbUrlTag,
@@ -87,10 +98,7 @@ class OFFConst {
   static const _productReturnFields = [
     _offCodeTag,
     _offBrandsTag,
-    _offProductNameTag,
-    _offProductNameENTag,
-    _offProductNameDETag,
-    _offProductNameFRTag,
+    ..._localizedProductNames,
     _offUrlTag,
     _offImageUrlTag,
     _offImageThumbUrlTag,

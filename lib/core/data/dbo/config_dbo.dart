@@ -46,8 +46,9 @@ class ConfigDBO extends HiveObject {
   // ("breakfast" / "lunch" / "dinner" / "snack"). Null means use defaults.
   @HiveField(17)
   Map<String, int>? mealKcalSharesPct;
+  // Retired form selector. Keep field 18 for old profiles and backup round trips.
   @HiveField(18)
-  String? customMealFormMode; // #232: 'simple' or 'advanced'; null means default (simple)
+  String? customMealFormMode;
   @HiveField(19)
   int? dayStartOffsetHours; // #139: 0-23, null means default (0 = wall-clock midnight)
   // #160 follow-up: per-nutrient show/hide map for the daily nutrient panel.

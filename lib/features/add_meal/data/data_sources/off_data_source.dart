@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
@@ -7,6 +6,7 @@ import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
 import 'package:opennutritracker/core/utils/ont_http_client.dart';
 import 'package:opennutritracker/core/utils/retry_util.dart';
+import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/supported_language.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_response_dto.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_word_response_dto.dart';
@@ -41,11 +41,11 @@ class OFFDataSource {
   }) : _clientFactory = clientFactory ?? http.Client.new,
        _now = now ?? DateTime.now;
 
-  /// The device language as a Search-a-licious relevance context, always with
+  /// The app language as a Search-a-licious relevance context, always with
   /// English appended as a fallback so non-English locales still match the
   /// large English-only slice of the catalogue.
   String _searchLangs() {
-    final lang = SupportedLanguage.fromCode(Platform.localeName).name;
+    final lang = SupportedLanguage.fromCode(LocaleProvider.foodLanguage).name;
     return lang == 'en' ? 'en' : '$lang,en';
   }
 
@@ -92,7 +92,7 @@ class OFFDataSource {
     final userAgentString = await AppConst.getUserAgentString();
     final httpClient = ONTHttpClient(userAgentString, _clientFactory());
     final response = await httpClient.get(searchUrl).timeout(_timeoutDuration);
-    log.fine('Fetching OFF results from: $searchUrl');
+    log.fine('Fetching OFF search results');
     if (response.statusCode == OFFConst.offHttpSuccessCode) {
       final wordResponse = OFFWordResponseDTO.fromJson(
         jsonDecode(response.body),
@@ -113,7 +113,7 @@ class OFFDataSource {
         final response = await httpClient
             .get(searchUrl)
             .timeout(_timeoutDuration);
-        log.fine('Fetching OFF result from: $searchUrl');
+        log.fine('Fetching OFF barcode result');
         if (response.statusCode == OFFConst.offHttpSuccessCode) {
           final productResponse = OFFProductResponseDTO.fromJson(
             jsonDecode(response.body),

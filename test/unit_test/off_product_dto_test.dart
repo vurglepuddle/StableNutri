@@ -5,8 +5,33 @@ import 'package:opennutritracker/core/utils/supported_language.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_dto.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_nutriments_dto.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_word_response_dto.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
 void main() {
+  test('normalizes OFF brand tags and preserves literal brand text', () {
+    expect(
+      OFFProductDTO.fromJson({
+        'brands': ['xx:Acme', 'xx:品牌', 'xx:'],
+      }).brands,
+      'Acme, 品牌',
+    );
+    expect(withoutBrandLanguagePrefix('xx:Acme, xx:Tea'), 'Acme, Tea');
+    expect(withoutBrandLanguagePrefix('Foxx:Bar'), 'Foxx:Bar');
+    expect(withoutBrandLanguagePrefix('xx:'), isNull);
+  });
+  test(
+    'reads vitamin PP as niacin in milligrams, preserving missing values',
+    () {
+      final off = OFFProductNutrimentsDTO.fromJson({
+        'vitamin-pp_100g': '0.069',
+      });
+      expect(
+        MealNutrimentsEntity.fromOffNutriments(off).niacin100,
+        closeTo(69, 1e-9),
+      );
+      expect(OFFProductNutrimentsDTO.fromJson({}).niacin_100g, isNull);
+    },
+  );
   group('OFFProductDTO getLocaleName', () {
     test('Case 1: English Language - Valid Name', () {
       final product = OFFProductDTO(

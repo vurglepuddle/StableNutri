@@ -126,14 +126,6 @@ class ConfigRepository {
     await _configDataSource.setConfigMealKcalSharesPct(shares);
   }
 
-  Future<String?> getCustomMealFormMode() async {
-    return await _configDataSource.getCustomMealFormMode();
-  }
-
-  Future<void> setCustomMealFormMode(String mode) async {
-    await _configDataSource.setCustomMealFormMode(mode);
-  }
-
   Future<Map<String, int>?> getDiarySortPreferences() async {
     return await _configDataSource.getDiarySortPreferences();
   }

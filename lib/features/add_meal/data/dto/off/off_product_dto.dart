@@ -6,15 +6,27 @@ import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_nutr
 
 part 'off_product_dto.g.dart';
 
+// Search-a-licious tags each brand with the "no language" prefix, e.g.
+// `xx:Nutella` or `xx:德青源`. It is part of the tag, not the brand name.
+final _brandLanguagePrefix = RegExp(r'^xx:');
+
+String? _joinBrands(Iterable<String> brands) {
+  final parts = brands
+      .map((e) => e.trim().replaceFirst(_brandLanguagePrefix, '').trim())
+      .where((e) => e.isNotEmpty);
+  return parts.isEmpty ? null : parts.join(', ');
+}
+
+/// [brands] as an older version saved them, without the `xx:` it kept from
+/// Search-a-licious. Anything saved without one is returned unchanged.
+String? withoutBrandLanguagePrefix(String? brands) {
+  if (brands == null || !brands.contains('xx:')) return brands;
+  return _joinBrands(brands.split(', '));
+}
+
 String? _brandsFromJson(dynamic value) {
   if (value == null) return null;
-  if (value is List) {
-    final parts = value
-        .map((e) => e?.toString().trim())
-        .whereType<String>()
-        .where((e) => e.isNotEmpty);
-    return parts.isEmpty ? null : parts.join(', ');
-  }
+  if (value is List) return _joinBrands(value.nonNulls.map((e) => '$e'));
   final text = value.toString().trim();
   return text.isEmpty ? null : text;
 }
@@ -26,14 +38,13 @@ class OFFProductDTO {
   final String? product_name_en;
   final String? product_name_fr;
   final String? product_name_de;
-  // OFF carries product names in many languages — these five cover the
-  // remaining locales the ONT UI ships in (cs / it / sk / tr / uk). When any
-  // are missing or blank for a particular product the lookup falls
-  // through to product_name / product_name_en / etc as before.
   final String? product_name_cs;
   final String? product_name_it;
   final String? product_name_sk;
   final String? product_name_tr;
+  final String? product_name_pl;
+  final String? product_name_ru;
+  final String? product_name_zh;
   final String? product_name_uk;
 
   // Search-a-licious returns brands as a list, the v2 product endpoint as a
@@ -72,45 +83,29 @@ class OFFProductDTO {
 
   final OFFProductNutrimentsDTO? nutriments;
 
-  String? getLocaleName(SupportedLanguage supportedLanguage) {
-    String? localeName;
-    switch (supportedLanguage) {
-      case SupportedLanguage.en:
-        localeName = product_name_en;
-        break;
-      case SupportedLanguage.de:
-        localeName = product_name_de;
-        break;
-      case SupportedLanguage.cs:
-        localeName = product_name_cs;
-        break;
-      case SupportedLanguage.it:
-        localeName = product_name_it;
-        break;
-      case SupportedLanguage.sk:
-        localeName = product_name_sk;
-        break;
-      case SupportedLanguage.tr:
-        localeName = product_name_tr;
-        break;
-      case SupportedLanguage.uk:
-        localeName = product_name_uk;
-        break;
-      case SupportedLanguage.pl:
-      case SupportedLanguage.zh:
-        // OFF doesn't surface separate `product_name_pl` / `_zh` fields
-        // for most products; the unsuffixed product_name covers them in
-        // practice.
-        localeName = product_name;
-        break;
+  String? getLocaleName(SupportedLanguage language) {
+    final localized = switch (language) {
+      SupportedLanguage.en => product_name_en,
+      SupportedLanguage.cs => product_name_cs,
+      SupportedLanguage.de => product_name_de,
+      SupportedLanguage.it => product_name_it,
+      SupportedLanguage.pl => product_name_pl,
+      SupportedLanguage.ru => product_name_ru,
+      SupportedLanguage.sk => product_name_sk,
+      SupportedLanguage.tr => product_name_tr,
+      SupportedLanguage.uk => product_name_uk,
+      SupportedLanguage.zh => product_name_zh,
+    };
+    for (final name in [
+      localized,
+      product_name,
+      product_name_en,
+      product_name_fr,
+      product_name_de,
+    ]) {
+      if (name != null && name.trim().isNotEmpty) return name;
     }
-
-    // If local language is not available, return available language
-    if (localeName == null || localeName.isEmpty) {
-      localeName =
-          product_name ?? product_name_en ?? product_name_fr ?? product_name_de;
-    }
-    return localeName;
+    return null;
   }
 
   OFFProductDTO({
@@ -123,6 +118,9 @@ class OFFProductDTO {
     this.product_name_it,
     this.product_name_sk,
     this.product_name_tr,
+    this.product_name_pl,
+    this.product_name_ru,
+    this.product_name_zh,
     this.product_name_uk,
     required this.brands,
     required this.image_front_thumb_url,

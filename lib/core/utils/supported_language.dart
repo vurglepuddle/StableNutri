@@ -16,10 +16,11 @@ enum SupportedLanguage {
   it,
   sk,
   tr,
+  ru,
   uk;
 
   factory SupportedLanguage.fromCode(String localeCode) {
-    final languageCode = localeCode.split('_').first;
+    final languageCode = localeCode.split(RegExp('[-_]')).first.toLowerCase();
     switch (languageCode) {
       case 'en':
         return SupportedLanguage.en;
@@ -37,6 +38,8 @@ enum SupportedLanguage {
         return SupportedLanguage.sk;
       case 'tr':
         return SupportedLanguage.tr;
+      case 'ru':
+        return SupportedLanguage.ru;
       case 'uk':
         return SupportedLanguage.uk;
       default:

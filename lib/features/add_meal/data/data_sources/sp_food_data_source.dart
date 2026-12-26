@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/retry_util.dart';
+import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/supported_language.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_food_dto.dart';
@@ -35,7 +34,9 @@ class SpFoodDataSource {
 
           final supaBaseClient = locator<SupabaseClient>();
           final locale = SPConst.translationLocaleOf(
-            SupportedLanguage.fromCode(localeName ?? Platform.localeName),
+            SupportedLanguage.fromCode(
+              localeName ?? LocaleProvider.foodLanguage,
+            ),
           );
 
           if (locale != null) {

@@ -137,6 +137,8 @@ class SPConst {
         return 'sk';
       case SupportedLanguage.tr:
         return 'tr';
+      case SupportedLanguage.ru:
+        return 'ru';
       case SupportedLanguage.uk:
         return 'uk';
     }
